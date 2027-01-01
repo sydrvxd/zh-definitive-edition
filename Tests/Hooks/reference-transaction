@@ -1,0 +1,29 @@
+#!/bin/sh
+# Definitive Edition: main moves to a commit only if check.ps1 has found it good (.git/checked/<tree>). Put into its place by "pwsh check.ps1 -Install".
+# Git calls it for every change of a branch, so it ends at once if it is not about main. Free: going back to an older state of main, and commits
+# that change only texts and the tools for making pictures and packs, because the program does not contain them.
+[ "$1" = prepared ] || exit 0
+
+allowed() { # may main move to this commit?
+	now=$(git rev-parse -q --verify refs/heads/main) || return 0
+	[ "$1" = "$now" ] && return 0
+	git merge-base --is-ancestor "$1" "$now" 2>/dev/null && return 0
+	tree=$(git rev-parse -q --verify "$1^{tree}") && [ -f "$(git rev-parse --git-common-dir)/checked/$tree" ] && return 0
+	[ -n "$tree" ] && [ -z "$(git diff --name-only "$now" "$1" | grep -vE '^Tools/|\.md$|Was ist drin\.txt$')" ] && return 0
+	echo "main stays at $(git rev-parse --short "$now"): $(git rev-parse --short "$1") is not checked. In the worktree of its branch: pwsh check.ps1" >&2
+	return 1
+}
+
+while read -r old new ref; do
+	case $ref in
+	refs/heads/main) allowed "$new" || exit 1;;
+	ORIG_HEAD) # A merge notes this before it writes files. Refused only at the end, the files of the other commit would stay in the folder of main.
+		case $GIT_REFLOG_ACTION in "merge "*)
+			[ "$(git symbolic-ref -q HEAD)" = refs/heads/main ] || continue
+			from=$(git rev-parse -q --verify "${GIT_REFLOG_ACTION#merge }^{commit}") || continue
+			[ "$(git merge-base HEAD "$from")" = "$(git rev-parse HEAD)" ] || continue # otherwise a merge commit, that is a new state
+			allowed "$from" || exit 1;;
+		esac;;
+	esac
+done
+exit 0

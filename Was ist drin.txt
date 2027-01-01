@@ -1,0 +1,28 @@
+﻿ZH DEFINITIVE EDITION - WAS IST DRIN?
+
+Das ist die einzige Fassung zum Spielen. Datum und Uhrzeit des Standes stehen im Hauptmenü unten links.
+Alles andere (Testfenster, Vergleichsbilder) sind Zwischenstände einzelner Teile.
+
+
+FERTIG UND EINGEBAUT
+
+  [x] Netzwerk: automatische Reparatur bei "asynchron", Rückkehr in die Partie nach einem Absturz
+  [x] Vollbild in jeder Auflösung, scharfe Oberfläche, neue Minimap
+  [x] Licht und Material: weiche Schatten, Relief, Glanz, Spiegelungen, Wasser (abschaltbar unter Definitive Edition, Graphics)
+  [x] Schärfere Texturen für alte Modelle, auch Nacht, Schnee und Brücken
+  [x] Schneefall und Regen in richtiger Größe
+  [x] GLA: Waffenhändler
+  [x] Weniger Speicher: im Test mit 6 bis 8 Spielern braucht das Spiel weniger als die Hälfte an Arbeits- und Grafikspeicher
+
+
+IN ARBEIT, NOCH NICHT EINGEBAUT (im Spiel ist noch das alte Modell oder die alte Darstellung)
+
+  [ ] GLA: Kommandozentrale, Kaserne, Nachschublager, Palast, Schwarzmarkt, Scud-Sturm, Tunnel, Stinger, kleine Bauten
+  [ ] USA: Kaserne, danach alle übrigen Gebäude
+  [ ] China: alle Gebäude
+  [ ] Fahrzeuge: Lieferwagen als Muster fertig, danach alle übrigen
+  [ ] Figuren: Rebell und RPG-Schütze als Muster fertig, danach alle übrigen (warten auf die schnellere Berechnung)
+  [ ] Neutrale Gebäude: Nachschubplatz, Ölbohrturm, danach alle übrigen
+  [ ] Effekte: Rauch, Feuer, Staub, Explosionen
+  [ ] Landschaft und Wetter: Boden, Gras, Bäume, dichterer Schneefall
+  [ ] Physik: Trümmer, einstürzende Gebäude, Federung

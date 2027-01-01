@@ -1,0 +1,265 @@
+﻿ZH DEFINITIVE EDITION - VORSCHAU, WAS IST DRIN?
+
+Das ist NUR eine Vorschau. Sie zeigt alles zusammen, was bisher läuft, ist aber noch nicht fertig geprüft.
+Es kann Fehler, Ruckler oder Abstürze geben. Zum richtigen Spielen, vor allem im Netzwerk, bitte weiter "ZH Definitive Edition" benutzen.
+Die Vorschau hat eigene Einstellungen und Spielstände und verändert an der normalen Fassung nichts.
+Im Netzwerk können nur Rechner mit genau derselben Fassung zusammen spielen.
+
+
+NEU GEGENÜBER 0.2.1
+
+  [x] GLA: Kommandozentrale, Kaserne, Nachschublager, Waffenhändler, Palast, Schwarzmarkt, Scud-Sturm, Tunnel, Stinger, Sprengfalle
+  [x] USA: alle Gebäude (Kaserne, Kommandozentrale, Kraftwerk, Nachschublager, Waffenfabrik, Flugplatz, Feuerbasis,
+      Patriot in allen drei Ausführungen, Strategiezentrum, Abwurfzone, Partikelkanone)
+  [x] China: Kommandozentrale, Kaserne, Atomreaktor, verbesserter Atomreaktor, Nachschubzentrum, Waffenfabrik, Bunker,
+      befestigter Bunker, Gatling-Kanone, Lautsprecherturm, Flugplatz, Propagandazentrum, Internetzentrum und
+      Atomraketensilo (damit sind alle Gebäude Chinas neu)
+  [x] Baustellen aller drei Armeen: Gerüste, Zäune, Kräne, Kisten und Planen
+  [x] Neutral: Nachschubplatz, Ölbohrturm, Geldkisten, Landeplatz für Verstärkung,
+      Ölraffinerie, Reparaturplatz, Artilleriestellung,
+      Krankenhaus, Bunker, Wachturm aus Stein, Wachturm aus Holz, hoher Wachturm (Minarett), Glockenturm mit Bleidach,
+      Wellblechhütte, drei Zelte, Bretterhütte, Fahrzeughalle, Flugzeugschutzbau, Außenpost, Atombunker,
+      zwei Flugzeughallen, 41 Fels- und Steingruppen, vier Grashütten und
+      zwei Garagen, vier Läden, sechs Häuser, ein Minarett und vier achteckige Sockel auf den Karten
+  [x] Fahrzeuge: GLA Scorpion, Technical (Lieferwagen, Pritschenwagen, Geländewagen), Quad-Kanone, Marauder, Raketen-Buggy,
+      Scud-Werfer, Radarwagen, Giftsprüher, Kampfbus, Bombenlaster, Kampfmotorrad;
+      USA Humvee, Crusader, Laserpanzer, Paladin, Tomahawk-Werfer, Avenger, Bulldozer, Chinook, Comanche, Raptor, King Raptor,
+      Tarnkappenbomber, B-52, B-3, Aurora, Aurora Alpha, A-10, Spectre, Sanitätswagen, Mikrowellenpanzer,
+      Kampf-, Aufklärungs-, Hellfire-, Spionage- und Wachdrohne;
+      China Battlemaster (auch der des Nuklear-Generals), Gatling-Panzer, Overlord mit allen drei
+      Aufsätzen, Emperor, MiG (auch die des Nuklear-Generals), Helix mit allen Anbauten,
+      Drachen-Panzer, Truppentransporter, Sturmtransporter, Inferno-Kanone, Atomkanone, ECM-Panzer, Lauschposten,
+      Flächenbomber, Bulldozer, Nachschublaster; Transportflugzeuge aller drei Armeen und Fallschirme
+  [x] Figuren: Rebell, RPG-Schütze, Arbeiter, Schütze auf dem Technical, Ranger, Rotgardist, Panzerjäger,
+      Raketensoldat, Pilot, Minigunner, Hacker, Terrorist, Stinger-Schütze,
+      Rebell und RPG-Schütze des Giftgenerals, Colonel Burton, Pathfinder, Jarmen Kell, Black Lotus,
+      Entführer, Saboteur, Wütender Mob (alle fünf Figuren)
+  [x] Effekte: Rauch, Feuer, Staub, Explosionen
+  [x] Landschaft und Wetter: Boden mit echten Krümeln und Steinen, Gras, Bäume, dichterer Schneefall und Regen
+  [x] Physik: Trümmer, einstürzende Gebäude, Federung
+  [x] Weniger Ruckler: Modelle, Bilder und Töne werden im Voraus geladen
+  [x] Große Partien: kein Aussetzer mehr alle zwei Sekunden, wenn ein Computergegner keinen Bauplatz findet
+  [x] Weniger Speicher: große Bilder liegen nur noch in voller Größe auf der Grafikkarte, solange man sie sieht
+
+
+NEU SEIT DER ERSTEN VORSCHAU (30.12.2026)
+
+  [x] Leiste unten: reicht jetzt von Rand zu Rand, die Minimap ist rund 22 % größer, nichts ist verzerrt
+  [x] Scud-Sturm wirklich neu gebaut: alle neun Raketen, Zelte, Tank, Gerüst, dazu Schäden, Nacht und Schnee
+  [x] Schwarzmarkt wirklich neu gebaut: rundes Obst, Stoffe mit Falten, einzelne Steine, Wellblechdächer mit Rippen
+  [x] Palast: bewegtes Wasser im Becken, das spiegelt
+  [x] Arbeiter tragen nach dem Schuh-Upgrade flache Schuhe
+  [x] Dichtere Bäume, keine schwarzen Löcher mehr im Felshang, Nachtfenster der Kommandozentrale leuchten richtig
+  [x] Fehler behoben: Arbeiter, Raketenwerfer und andere Soldaten waren in manchen Partien unsichtbar
+  [x] Fehler behoben: die Schnellleiste der Generalsfähigkeiten (zum Beispiel der Satellit) lag auf breiten Bildschirmen außerhalb des Bildes
+  [x] Fehler behoben: eine seltene Größe von Netzwerkdaten konnte alle Mitspieler abstürzen lassen
+  [x] USA neu gebaut: Kaserne, Kommandozentrale, Kraftwerk und Nachschublager, jeweils mit Schäden, Nacht und Schnee
+      (Dächer mit Blechen und Trägern, bewegte Förderbänder und Kran, Steuerstäbe, Radar, Leuchten)
+  [x] USA jetzt vollständig: dazu gekommen sind Waffenfabrik, Flugplatz, Feuerbasis, drei Patriot-Stellungen,
+      Strategiezentrum mit seinen drei Schlachtplänen, Abwurfzone und Partikelkanone
+  [x] Fehler behoben: schwarze Dreiecke auf den Dächern der USA-Gebäude aus normaler Spielhöhe
+  [x] Fehler behoben: dunkle Keile an Kanten in Spielerfarbe, halbe Lichtkreise bei Nacht, schiefes Licht auf weit entfernten Modellen
+  [x] Gras als echte Halme, Steine und Felsen als echte Körper statt nur aufgemalt
+  [x] Beim Beitritt im Netzwerk wird geprüft, ob alle dieselben Grafikpakete haben; bei Unterschieden gibt es eine klare Meldung
+  [x] Weniger Ruckler in großen Partien: Wegsuche und Bauplatzsuche der Computergegner sind auf mehrere Bilder verteilt
+  [x] Stürzt das Spiel doch einmal ab, schreibt es einen Bericht, mit dem sich die Ursache finden lässt
+  [x] Neues Symbol: das alte Wappen mit Schwert, Schild, Schwingen, Adler und Stern als Abzeichen aus Metall
+
+  [x] Baustellen neu gebaut: Bei GLA und USA erscheint im Bau nirgends mehr das alte Modell, auch nicht beim Scud-Sturm.
+      Bei China sind Gerüste, Zäune, Kräne und Plakate neu; im Gerüst steht noch das alte Gebäude, bis es selbst neu gebaut ist
+  [x] Stoffbahnen aus einem Stück an Scud-Sturm, Schwarzmarkt und Waffenhändler, wie an der Kommandozentrale
+  [x] USA nachgebessert: Holzkisten mit echten Fugen, kräftige Bodenzeichen, rostiger Tank, verrußter Funkturm
+  [x] China: Kaserne neu gebaut, mit Schäden, Nacht und Schnee, und mit echten geschwungenen Dächern
+  [x] Rauch und Staub leuchten nachts nicht mehr von selbst
+  [x] China: Kommandozentrale neu gebaut, in allen vier Fassungen (China, Infanterie-, Nuklear- und Panzergeneral mit eigenem Schild),
+      mit fahrbarem Tor, Radar auf dem Dach, Schäden, Nacht und Schnee
+  [x] Baustellen von Kommandozentrale, Kaserne, Atomreaktor, Nachschubzentrum, Waffenfabrik, Bunker, Flugplatz, Propagandazentrum und Raketensilo
+      Chinas haben jetzt auch die neue Bodenplatte; im Gerüst des Lautsprecherturms steht der neue Turm
+  [x] Kommandozentrale Chinas: das obere Dach hat jetzt acht Ecken wie das untere (vorher fälschlich rund)
+  [x] China: Atomreaktor neu gebaut, mit Schäden, Nacht und Schnee; runder Kühlturm aus Betonringen, bei Treffern mit Loch und freiem Stahl
+  [x] China: verbesserter Atomreaktor des Nukleargenerals mit vier gewellten Rohren am Turm und zwei hohlen Schornsteinen
+  [x] China: Nachschubzentrum neu gebaut, mit Schäden, Nacht und Schnee; geschwungene Holzdächer, runde Tanks mit Leitern, echte Kisten und Gasflaschen
+  [x] China: Waffenfabrik neu gebaut, mit Schäden, Nacht und Schnee; Schiebetore, Schmiede mit brennender Kohle, Körbe am Gleis, Drehkran
+  [x] China: Bunker und befestigter Bunker der Infanterie neu gebaut, mit echten Schießscharten, Schäden, Nacht und Schnee; mit Besatzung liegen Sandsäcke davor
+  [x] China: Gatling-Kanone neu gebaut; einzelne Rohre, die sich beim Schießen drehen
+  [x] China: Lautsprecherturm neu gebaut; offener Gittermast aus Stahlprofilen, wehende Banner, knickt bei Treffern ab
+  [x] China: Flugplatz neu gebaut, mit Schäden, Nacht und Schnee; Hallentore die sich falten, Kontrollturm, Werkstatt, Landefeld mit echten Betonplatten
+  [x] China: Propagandazentrum neu gebaut, mit Schäden, Nacht und Schnee; drei geschwungene Dächer, Holzschilder, Mast mit Trichtern, Fahnen als weiches Tuch;
+      das verpixelte Plakat und die Schilder sind scharf neu erstellt
+  [x] China: Internetzentrum neu gebaut, mit Schäden, Nacht und Schnee; acht Ecken wie im Original, Rasenbeete mit einzelnen Halmen,
+      Lüfter der sich dreht, Satellitenschüsseln und offene Dächer bei den Aufrüstungen
+  [x] China: Atomraketensilo neu gebaut, mit Schäden, Nacht und Schnee; Dach klappt auf, die Rakete fährt am Gittermast hoch,
+      geschwungene Holzdächer, Bruchsteinmauern, Bambuszaun, Sprengköpfe und Ersatzstufen auf dem Hof
+  [x] Baustelle des Raketensilos: lange Bambusstangen, die quer über die Karte ragten, sind weg
+  [x] Neutral: Landeplatz für Verstärkung neu gebaut, mit Schäden, Nacht und Schnee; Wachturm mit Suchscheinwerfer, Treppe mit
+      echten Stufen, Betonplatten mit Fugen und abgefahrener Markierung
+  [x] Neutral: Ölraffinerie neu gebaut, mit Schäden, Trümmern, Nacht und Schnee; Tank und Kugeln aus einzelnen Blechen,
+      echte Rohre mit Ventilen, Laufstege mit Geländer, runde Kolonnen, die roten Lampen sitzen auf dem Gebäude
+  [x] Neutral: Reparaturplatz neu gebaut, mit Schäden, Nacht und Schnee; Mauer aus einzelnen Steinen, Schieferdach,
+      Maschendrahtzaun, Hebebühne, nachts leuchten die Turmfenster
+  [x] Neutral: Artilleriestellung neu gebaut, mit Schäden, Trümmern, Nacht und Schnee; genietete Stahlplatten auf
+      Beton, Gestänge aus echten Rohren, Sandsackmauer, dasselbe Geschütz wie beim US-Strategiezentrum
+  [x] Neutral: Krankenhaus neu gebaut, mit Schäden, Trümmern, Nacht und Schnee; Platz mit zwei Brunnen und bewegtem
+      Wasser, goldene Figuren, im Schnee freigefahrene Spuren
+  [x] Neutral: Bunker neu gebaut, auch besetzt, mit Schäden, Trümmern, Nacht und Schnee; Beton mit Abdruck der Schalbretter
+  [x] Neutral: Wachturm aus Stein neu gebaut, auch besetzt, mit Schäden, Trümmern, Nacht und Schnee; Bruchsteinmauer,
+      Schieferdach, Laterne mit Scheinwerfer
+  [x] Neutral: Wachturm aus Holz neu gebaut, auch besetzt, mit Schäden, Trümmern, Nacht und Schnee; Rundholzbeine,
+      einzelne Bretter mit Schimmel, Blechdach, Scheinwerfer
+  [x] Neutral: Wellblechhütte neu gebaut, auch besetzt, mit Schäden, Trümmern, Nacht und Schnee; echte Wellen,
+      überlappende Bleche mit Schrauben, Lüfter und Ofenrohr
+  [x] Neutral: drei Zelte neu gebaut, auch besetzt, mit Schäden, Trümmern, Nacht und Schnee; das Tuch hängt wirklich
+      über seinen Stangen, mit Falten, Flicken, Nähten und Spannseilen
+  [x] Neutral: Bretterhütte neu gebaut, auch besetzt, mit Schäden, Trümmern, Nacht und Schnee; einzelne verwitterte
+      Bretter, Veranda, Wellblechdach
+  [x] Neutral: Fahrzeughalle neu gebaut, auch besetzt, mit Schäden, Trümmern, Nacht und Schnee; Bruchstein, Rolltore,
+      Fliesenfries, offener Hallenboden hinter dem Tor
+  [x] Neutral: hoher Wachturm neu gebaut, auch besetzt, mit Schäden, Trümmern, Nacht und Schnee; Beton mit Abdruck der
+      Schalbretter, Fries aus Stein, geschwungenes Bleidach, dazu die Bodenplatte mit blauem Mosaik
+  [x] Neutral: Flugzeugschutzbau neu gebaut, auch besetzt, mit Schäden, Trümmern, Nacht und Schnee; rundes Betongewölbe
+      mit Schalungsfugen, innen gewellter Stahl, Abgastunnel mit Prallwand, Schleuse mit Stahltür
+  [x] Neutral: Außenpost neu gebaut, auch besetzt, mit Schäden, Trümmern, Nacht und Schnee; Bunker, Wachhaus mit
+      Vordach, Funkmast und fahrbares Tor in der Mauer
+  [x] Neutral: Atombunker neu gebaut, mit Schäden und Trümmern; drei gegossene Betongewölbe, Lüfterturm mit drehendem Rad,
+      Gitterzäune, Warnschilder als echtes Blech
+  [x] China: die offenen Hallentore des Flugplatzes stehen nicht mehr durch das Dach, sie liegen jetzt flach unter der Decke
+  [x] Gebäude aus der Ferne: keine dunklen Dreiecke und halben Flicken mehr auf Dächern und Fundamenten
+  [x] China: rote Banner an den Gebäuden scharf
+  [x] GLA: Quad-Kanone, Marauder und Raketen-Buggy neu gebaut, mit allen Ausbaustufen, Schäden und Wracks
+  [x] Schatten: sehr fein gebaute Fahrzeuge verlieren ihren Schatten nicht mehr
+  [x] USA: Humvee neu gebaut, auch mit Raketenwerfer, Schäden, Wrack und abfliegenden Teilen
+  [x] China: Battlemaster neu gebaut, auch mit dem Aufbau des Nuklear-Generals, Schäden, Wrack und abfliegendem Turm
+  [x] Ketten des Battlemaster laufen beim Fahren mit; im Original standen sie still
+  [x] USA: Crusader neu gebaut, mit Schäden, Wrack, abfliegendem Turm und Rohr
+  [x] China: Gatling-Panzer neu gebaut, offener Turm mit Drehkanone, Ketten hängen zwischen den Rollen durch; mit Schäden,
+      Wrack und abfliegenden Teilen
+  [x] USA: Bulldozer neu gebaut, echte Reifen, runder Hubzylinder, Riffelblech; mit Schäden, Wrack und abfliegenden Teilen
+  [x] China: Bulldozer neu gebaut, gewölbtes Schild mit Zähnen, Hubzylinder mit Schläuchen, laufende Ketten; mit Schäden,
+      Wrack und abfliegenden Teilen
+  [x] Neutral: Glockenturm mit Bleidach neu gebaut, auch besetzt, mit Schäden, Trümmern und Nacht (vom Server)
+  [x] USA: Chinook neu gebaut, auch der des Luftwaffen-Generals; Rotoren aus einzelnen Blättern, Lastnetz mit Kiste hängt weich
+      durch, mit Schäden, Wrack und abfliegenden Teilen
+  [x] USA: Raptor und King Raptor neu gebaut, glatte Rundungen, Cockpit aus Glas, Klappen und Schächte mit echten Fugen;
+      mit Schäden, Nachbrenner, Wrack und abfliegenden Teilen
+  [x] USA: Paladin neu gebaut, Laserturm mit Scheiben, Staukästen, Schürzen aus einzelnen Platten, laufende Ketten; mit Schäden,
+      Wrack, abfliegendem Turm und Rohr
+  [x] China: Nachschublaster neu gebaut, Ladefläche aus Holzbohlen, echte Reifen, Kisten als Ladung; mit Schäden und Wrack
+  [x] Neutral: zwei Flugzeughallen neu gebaut, auch besetzt, mit Schäden, Trümmern, Nacht und Schnee (vom Server)
+  [x] Karten: 18 Felsgruppen als echte Steine mit Rissen, Körnung und Moos, auch verschneit (vom Server)
+  [x] USA: Comanche neu gebaut, auch der des Luftwaffen-Generals; Cockpit aus Glas, Raketenbehälter, umschlossener Heckrotor;
+      mit Einschüssen, gesprungenen Scheiben, Wrack und abfliegendem Rotor
+  [x] Hubschrauber: drehende Rotorblätter verwischen wie in echt, statt starr zu wirken
+  [x] China: Overlord neu gebaut, laufende Ketten, runde Rohre, Luken und Lüfter mit Tiefe; dazu Gatling-Aufsatz, Propagandaturm
+      und Bunker; mit Schäden, Wrack, abfliegendem Turm und Rohr
+  [x] China: Emperor des Panzer-Generals neu gebaut, mit Lautsprecherturm, Kettenschürzen und Schäden
+  [x] China: MiG neu gebaut, runde Nase, Cockpit aus Glas, tiefer Lufteinlass, Düsen aus einzelnen Lamellen; mit Schäden,
+      Wrack und abfliegenden Teilen
+  [x] USA: Comanche mit weicheren, runderen Übergängen am Rumpf
+  [x] Karten: 23 weitere Fels- und Steingruppen, damit sind alle Felsen neu (vom Server)
+  [x] Fugen wie auf echten Fotos: Blechstöße an MiG, Raptor und King Raptor nur noch feine, blasse Linien; auf den Flugfeldern
+      von USA und China dünne, helle Betonfugen statt schwarzer Striche
+  [x] USA: runde Halle am Flugplatz mit fleckigem Blech und hellen, flachen Überlappungen wie im Original
+  [x] GLA: Scud-Werfer neu gebaut, Rakete mit Nieten und Nummer, acht echte Reifen, Riffelblech; mit Schäden, Wrack und
+      abfliegenden Teilen
+  [x] Karten: drei Grashütten aus echtem Stroh und Bambus, auch besetzt, mit Schäden, Trümmern und Schnee (vom Server)
+  [x] Feine Fugen jetzt auch auf den Höfen von sieben weiteren USA-Gebäuden (Kommandozentrale, Kraftwerk, Nachschublager,
+      Waffenfabrik, Strategiezentrum, Partikelkanone, Feuerbasis)
+  [x] GLA: Radarwagen neu gebaut, Antenne aus echtem Drahtgeflecht, Trommeln, Riffelblech; mit Schäden und Wrack
+  [x] GLA: Giftsprüher neu gebaut, Traktor mit echten Ackerreifen, Fässer mit Schläuchen, drei Turmgrößen; mit Schäden,
+      Wrack und abfliegenden Teilen
+  [x] GLA: Kampfbus neu gebaut, Kombi der siebziger Jahre mit Flicken, Gurtnetz über dem Reserverad, Seitenpanzer und
+      Rammplatte mit Dornen; mit Schäden, abfliegenden Teilen und als stehender Bunker
+  [x] Karten: vierte Grashütte (vom Server)
+  [x] China: Helix neu gebaut, runde Triebwerke, zwei Rotoren mit Gestänge, Fahrwerk mit Federbeinen; dazu Gatling-Kanone,
+      Lautsprecher, Bunkerpanzerung und Bombenflügel; mit Brandflecken, Wrack und abfliegendem Rotorblatt
+  [x] USA: Tomahawk-Werfer neu gebaut, Startschiene mit Rollen und Hubarm, runde Rakete mit Fugen und Flügeln, laufende Ketten;
+      mit Schäden, Wrack und abfliegenden Teilen
+  [x] USA: Avenger neu gebaut, Turmkabine aus verschraubten Platten, runde Laser mit Gusshalterung, Pritsche mit Drehkranz;
+      mit Schäden, gesprungenen Scheiben und Wrack
+  [x] Karten: zwei Garagen aus Mauerwerk, auch besetzt, mit Schäden, Trümmern und Schnee (vom Server)
+  [x] China: Drachen-Panzer neu gebaut, runde Ölfässer mit Spannbändern, Flammenrohr mit Zündleitung, laufende Ketten; mit Schäden,
+      Wrack und abfliegenden Teilen
+  [x] China: Truppentransporter neu gebaut, acht echte Reifen an gefederten Achsen, Lüftungsgitter mit Lamellen, runde Luken;
+      mit aufgerissenem Dach, Wrack und abfliegenden Rädern
+  [x] Karten: zwei Läden, auch besetzt, mit Schäden, Trümmern und Schnee (vom Server)
+  [x] Eigener Computergegner "Maverick Army": greift gesammelt von der schwächsten Seite an und baut passend zum Gegner;
+      Helden schleichen zu Kraftwerken und Fabriken, angeschlagene Helden und Veteranen ziehen sich zurück und heilen
+  [x] China: Inferno-Kanone neu gebaut, rundes Rohr mit Mündungsbremse, offener Verschluss, Stützen und laufende Ketten; mit Schäden,
+      Wrack und abfliegenden Teilen
+  [x] USA: Kampf-, Aufklärungs-, Hellfire- und Spionagedrohne neu gebaut, Mantelschraube mit einzelnen Blättern, schlanke Flügel mit
+      Rudern, runde Kameraköpfe; mit Schäden
+  [x] USA: Tarnkappenbomber neu gebaut, gerade Flächen wie beim echten Vorbild, goldene Scheiben in gezackten Rahmen, Gitter vor den
+      Triebwerken; mit abgerissenen Kanten, Wrack und eigener Rakete
+  [x] Karten: zwei weitere Läden mit Markisen und Schildern, auch mit Schäden, Trümmern und Schnee (vom Server)
+  [x] GLA: Bombenlaster neu gebaut, runde Motorhaube, Fässer und Bomben auf der Pritsche; auch als Hochexplosiv- und Biobombe
+      und mit Schäden
+  [x] USA: Aurora und Aurora Alpha neu gebaut, glatte Flächen, echte Triebwerke und Klappen; mit Schäden, Wrack und Trümmern
+  [x] USA: A-10 neu gebaut, Haifischmaul und Tarnmuster wie im Original, siebenläufige Kanone, runde Triebwerke mit Schaufeln,
+      Raketen unter den Flügeln; mit Schäden, Wrack und abfliegenden Teilen
+  [x] USA: Laserpanzer neu gebaut, geschweißter Keilaufbau, offene Kühlgitter, runder Laser mit Kühlrippen und Linsenkopf;
+      mit Schäden und Wrack
+  [x] Karten: zwei hohe Wohnhäuser, auch besetzt, mit Schäden, Trümmern und Schnee (vom Server)
+  [x] USA: Sanitätswagen neu gebaut, Plane aus Stoff mit Falten über runden Spriegeln; mit Schäden und Wrack
+  [x] USA: Wachdrohne neu gebaut, kleine Ketten, runder Kamerakopf, Geschütz als Ausbau; mit Schäden und Wrack
+  [x] USA: Mikrowellenpanzer neu gebaut, Spiegel mit echter Tiefe und Gitter, laufende Ketten; mit Schäden und Wrack
+  [x] USA: Spectre neu gebaut, glatter Rumpf, runde Triebwerke, Geschütze in offenen Luken; mit Schäden und Trümmern
+  [x] China: Atomkanone neu gebaut, rundes Rohr, das sich wie bisher aufrichtet, Stützen und vier Ketten; mit Schäden,
+      Wrack und abfliegenden Teilen
+  [x] China: ECM-Panzer neu gebaut, gewölbter Schirm auf offenem Gitterträger, sichtbarer Motor; mit Schäden und Wrack
+  [x] China: Sturmtransporter des Infanterie-Generals neu gebaut, Schienen mit Kästen und Scheinwerfern, Rammbleche vorne;
+      mit Schäden und Wrack
+  [x] Karten: Minarett und vier achteckige Sockel neu, hohes Wohnhaus nachgebessert (vom Server)
+  [x] China: Lauschposten neu gebaut, gewölbter Schirm auf Drehkranz, Stützen, Leiter und Schienen; mit Schäden und Wrack
+  [x] USA: B-52 neu gebaut, acht runde Triebwerke, echte Cockpitscheiben, offene Bombenklappen; mit Schäden und Trümmern
+  [x] USA: B-3 neu gebaut, glatter Nurflügler mit eingelassenen Einläufen; mit Schäden und Trümmern
+  [x] China: Flächenbomber neu gebaut, mit Abzeichen wie bisher; mit Schäden und Trümmern
+  [x] Alle drei Armeen: Transportflugzeuge neu gebaut, drehende Propeller, offene Laderampe; mit Schäden und Trümmern
+  [x] Alle Armeen: Fallschirm neu, 16 Stoffbahnen mit Nähten und Leinen; öffnet sich in Falten, bewegt sich im Wind
+      und fällt nach der Landung wie echter Stoff zusammen
+  [x] USA: Ranger neu gebaut, auch beim Hissen der Flagge; Helm mit Visier, Weste, Taschen, Gewehr mit Granatwerfer
+  [x] China: Rotgardist neu gebaut, auch beim Hissen der Flagge; Pelzmütze, Jacke, Rucksack mit Deckenrolle, Bajonett
+  [x] China: Panzerjäger neu gebaut; Helm mit Visier, Wickelgamaschen, Rucksack, Raketenrohr mit Zielgerät
+  [x] Diese drei haben echte Knie und Ellbogen, und die Falten der Kleidung sind wie bei echtem Stoff berechnet
+  [x] USA: Raketensoldat neu gebaut; Helm mit Visier, Overall, Tragegurte, Raketenrohr mit Zielgerät
+  [x] USA: Pilot neu gebaut; Helm mit Sauerstoffmaske, Fliegerkombi, Rettungsweste, Fallschirmpack
+  [x] China: Minigunner neu gebaut; Pelzmütze, Jacke, Rucksack mit Deckenrolle, mehrläufige Waffe mit Bajonett
+  [x] China: Hacker neu gebaut; Brille, Mütze, Rucksack mit Antenne, Koffer mit Tastatur, kleine Funkschüssel
+  [x] GLA: Terrorist neu gebaut; Strickmaske, Weste, gebündelte Sprengladung, Kasten auf dem Rücken
+  [x] GLA: Stinger-Schütze neu gebaut; Kopftuch, Brille, Weste, Gamaschen, Rucksack, Werfer mit Griffstück und Trageriemen
+  [x] Auch diese sechs haben echte Knie und Ellbogen und Kleidung mit berechneten Falten
+  [x] GLA: Rebell, RPG-Schütze, Arbeiter und Schütze auf dem Technical haben jetzt auch echte Knie und Ellbogen
+      und Kleidung mit berechneten Falten; der Arbeiter trägt die Hose mit umgeschlagenem Saum
+  [x] GLA: Rebell und RPG-Schütze des Giftgenerals neu gebaut; Stahlfässer mit Spannbändern und Schläuchen auf dem Rücken
+  [x] USA: Colonel Burton neu gebaut, mit Gewehr, Messer, Sprengladung und Knieschützern
+  [x] USA: Pathfinder neu gebaut; Tarnnetz aus einem Stück mit aufgenähten Stoffblättern und langen Streifen,
+      Scharfschützengewehr nach dem echten M24
+  [x] GLA: Jarmen Kell neu gebaut; Umhang in zwei weichen Bahnen, Schal, Dragunow mit Zielfernrohr
+  [x] China: Black Lotus neu gebaut; Lackmantel, Headset, Aktenkoffer mit Rechner und Antenne
+  [x] GLA: Entführer neu gebaut; gewickelter Turban, Schal, knielanger Mantel aus weichem Stoff, Lederrucksack mit Antenne
+  [x] GLA: Saboteur neu gebaut; Sturmhaube mit Brille und Stirnlampe, Seilrolle über der Schulter, kleiner Rucksack
+  [x] GLA: Wütender Mob neu gebaut, alle fünf Figuren; Häkelmütze, Tücher, lange Hemden, Steine, Flaschen, Pistolen,
+      nach dem Waffen-Upgrade echte Sturmgewehre
+  [x] GLA: Kampfmotorrad neu gebaut, Stollenreifen, Faltenbälge, Motor mit Kühlrippen, genietete Bleche; auch mit
+      Maschinengewehren, Raketenrohr und Sprengkiste, mit Schäden, Wrack und abfliegenden Teilen
+  [x] GLA: auf dem Motorrad sitzt auch beim Terroristen jetzt die neue, bewegliche Figur statt einer starren Puppe
+  [x] Absturz behoben: Flogen ausgewählte Einheiten mit Munitionsanzeige (zum Beispiel Comanches) ins Bild hinein,
+      konnte das Spiel einfrieren und sich beenden. Nach einem Absturz schreibt es jetzt nur noch ein kleines Protokoll
+      (etwa 60 MB) statt des ganzen Arbeitsspeichers (über 10 GB) auf die Festplatte
+  [x] GLA: alle sieben Motorradfahrer halten den Lenker jetzt wirklich fest, im Stand, in der Fahrt und in den Kurven;
+      die Füße stehen auf den Rasten, und Jarmen Kells Gewehr liegt auf seinem Rücken, statt darüber zu schweben
+  [x] USA: Colonel Burton noch einmal neu, viel menschlicher: Gesicht, Hände und Muskeln nach seinem Porträt im Spiel;
+      offene Tarnweste, Patronengurt, Erkennungsmarken, Gewehr nach dem echten XM29; Gesicht und Ohren danach noch feiner
+  [x] Brennende und vergiftete Soldaten neu gebaut (Gift in Grün, Blau und Violett), auch der
+      vergiftete Terrorist
+  [x] Karten: Haus in Mogadischu, ein Wohnhaus, ein Hotel und ein Restaurant neu, auch besetzt, mit Schäden, Trümmern und Schnee;
+      hohes Wohnhaus bei Nacht nachgebessert (vom Server)
+
+BEKANNT, WIRD NOCH VERBESSERT
+
+  - Braucht noch mehr Arbeitsspeicher als 0.2.1, aber deutlich weniger als die erste Vorschau
+
+
+NOCH ALT (im Spiel ist noch das alte Modell)
+
+  - Alle übrigen Fahrzeuge, Flugzeuge und Figuren
+  - Die übrigen neutralen Gebäude und Brücken

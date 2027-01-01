@@ -1,0 +1,35 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "builtin-baseline": "533a5fda5c0646d1771345fb572e759283444d5f",
+  "dependencies": [
+    "zlib",
+    "glm",
+    "stb",
+    {
+      "name": "freetype",
+      "platform": "!windows"
+    },
+    {
+      "name": "fontconfig",
+      "platform": "!windows"
+    },
+    {
+      "name": "icu",
+      "platform": "!windows"
+    }
+  ],
+  "features": {
+    "ffmpeg": {
+      "description": "Videos",
+      "dependencies": [
+        "ffmpeg"
+      ]
+    },
+    "tests": {
+      "description": "Unit tests",
+      "dependencies": [
+        "icu"
+      ]
+    }
+  }
+}

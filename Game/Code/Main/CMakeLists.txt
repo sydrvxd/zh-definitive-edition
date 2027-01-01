@@ -1,0 +1,98 @@
+add_executable(z_generals WIN32)
+
+# RTS.RC is compiled only with MSVC, see below. Other compilers get the generated FileInfo.rc on its own.
+if(MSVC)
+    set(rts_rc_file RC_FILE RTS.RC)
+endif()
+
+# Use a binary name that doesn't conflict with original game.
+# GeneralsX @build BenderAI 15/02/2026 Linux branding update
+# GeneralsX @build fbraz3 19/08/2026 Standardize executable name across all platforms
+set_target_file_info(z_generals
+    OUTPUT_NAME ${PRODUCT_FILE_NAME}
+    DESCRIPTION "${PRODUCT_NAME}"
+    ${rts_rc_file}
+    VERSION_HEADERS
+)
+# GeneralsX @build fbraz3 19/08/2026 Preserve mixed-case executable name on case-sensitive filesystems (set_target_file_info lowercases on non-Windows).
+set_target_properties(z_generals PROPERTIES OUTPUT_NAME ${PRODUCT_FILE_NAME})
+
+# GeneralsX @build BenderAI 13/02/2026 Windows-specific libraries
+if(WIN32)
+    target_link_libraries(z_generals PRIVATE
+        deps_bink
+        comctl32
+        core_debug
+        dxguid
+        imm32
+        vfw32
+        winmm
+    )
+    if(NOT SAGE_USE_SDL3)
+        target_link_libraries(z_generals PRIVATE dinput8)
+    endif()
+    if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+        target_link_libraries(z_generals PRIVATE d3d8)
+    endif()
+    if(NOT SAGE_USE_MINIAUDIO AND NOT SAGE_USE_OPENAL)
+        target_link_libraries(z_generals PRIVATE deps_miles)
+    endif()
+endif()
+
+# GeneralsX @refactor Mr. Meeseeks 08/12/2026 d3d8to9 backend is wired via Core/Definitive/Drivers/Graphics/D3D8To9/
+
+# Cross-platform core libraries
+target_link_libraries(z_generals PRIVATE
+    d3dx8
+    z_gameengine
+    z_gameenginedevice
+    zi_always
+)
+
+# Linux SDL3 windowing/input (Phase 1)
+# GeneralsX @build BenderAI 11/02/2026
+if(SAGE_USE_SDL3)
+    target_link_libraries(z_generals PRIVATE sdl3lib)
+endif()
+
+if(MSVC)
+    target_link_options(z_generals PRIVATE
+        "/NODEFAULTLIB:libci.lib"
+        "$<$<CONFIG:RelWithDebInfo>:/OPT:REF>"
+        "$<$<CONFIG:RelWithDebInfo>:/OPT:NOICF>"
+    )
+endif()
+
+target_include_directories(z_generals PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+target_sources(z_generals PRIVATE
+    $<$<BOOL:${WIN32}>:WinMain.cpp>
+    $<$<BOOL:${WIN32}>:WinMain.h>
+    # Linux SDL3 entry point (Phase 1.5 - TheSuperHackers @build 10/02/2026)
+    $<$<NOT:$<BOOL:${WIN32}>>:SDL3Main.cpp>
+)
+
+# RTS.RC is optional for MinGW builds
+# Icon: LoadIcon() handles missing resource gracefully (uses default system icon)
+# Manifest: DPI awareness metadata (nice to have but not essential)
+if(MSVC)
+    # VS2005 and later adds default manifest, we need to turn it off to prevent conflict with custom manifest
+    if(NOT IS_VS6_BUILD)
+        target_link_options(z_generals PRIVATE
+            "/MANIFEST:NO"
+        )
+    endif()
+
+    target_sources(z_generals PRIVATE
+        RTS.RC
+    )
+    set_source_files_properties(RTS.RC PROPERTIES OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/app.manifest;${CMAKE_CURRENT_SOURCE_DIR}/Product.ico")
+endif()
+
+# Strip debug symbols to separate file for MinGW Release builds
+# This creates generalszh${RTS_BUILD_OUTPUT_SUFFIX}.exe.debug (similar to MSVC .pdb files)
+if(MINGW AND COMMAND add_debug_strip_target)
+    add_debug_strip_target(z_generals)
+endif()

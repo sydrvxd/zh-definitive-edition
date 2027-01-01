@@ -1,0 +1,10 @@
+// Generated from cmake/product.cmake.
+
+#pragma once
+
+#define PRODUCT_NAME "@PRODUCT_NAME@"
+#define PRODUCT_NAME_W L"@PRODUCT_NAME@"
+#define PRODUCT_MENU_NAME_W L"@PRODUCT_MENU_NAME@"
+#define PRODUCT_FILE_NAME "@PRODUCT_FILE_NAME@"
+#define PRODUCT_VERSION "@PRODUCT_VERSION@"
+#define PRODUCT_VERSION_W L"@PRODUCT_VERSION@"

@@ -1,0 +1,170 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 28,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "default",
+      "displayName": "Default Config (don't use directly!)",
+      "generator": "Ninja Multi-Config",
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_MSVC_DEBUG_INFORMATION_FORMAT": "$<$<CONFIG:Release,Debug,RelWithDebInfo>:Embedded>",
+        "CMAKE_MSVC_RUNTIME_LIBRARY": "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL"
+      }
+    },
+    {
+      "name": "default-vcpkg",
+      "displayName": "Default Config for vcpkg (don't use directly!)",
+      "generator": "Ninja Multi-Config",
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_MSVC_DEBUG_INFORMATION_FORMAT": "$<$<CONFIG:Release,Debug,RelWithDebInfo>:Embedded>",
+        "CMAKE_MSVC_RUNTIME_LIBRARY": "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL",
+        "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+        "VCPKG_OVERLAY_PORTS": "${sourceDir}/cmake/ports",
+        "VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/cmake/triplets"
+      }
+    },
+    {
+      "name": "win64",
+      "inherits": "default-vcpkg",
+      "hidden": false,
+      "displayName": "Windows 64 bit",
+      "description": "Direct3D 11, SDL3, MiniAudio, FFmpeg",
+      "architecture": {
+        "value": "x64",
+        "strategy": "external"
+      },
+      "cacheVariables": {
+        "RTS_FLAGS": "/W3",
+        "VCPKG_TARGET_TRIPLET": "x64-windows",
+        "VCPKG_HOST_TRIPLET": "x64-windows",
+        "SAGE_USE_DX8": "ON",
+        "SAGE_USE_GLM": "ON",
+        "SAGE_USE_MINIAUDIO": "ON",
+        "SAGE_USE_OPENAL": "OFF",
+        "SAGE_USE_SDL3": "ON",
+        "RTS_BUILD_OPTION_FFMPEG": "ON",
+        "RTS_BUILD_OPTION_LTO": "ON",
+        "RTS_BUILD_ZEROHOUR": "ON",
+        "SAGE_USE_GAMESPY": "OFF"
+      },
+      "vendor": {
+        "jetbrains.com/clion": {
+          "toolchain": "Visual Studio"
+        }
+      }
+    },
+    {
+      "name": "linux64-deploy",
+      "displayName": "Linux 64-bit DXVK/SDL3/MiniAudio Release",
+      "inherits": "default-vcpkg",
+      "generator": "Ninja",
+      "hidden": false,
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "SAGE_USE_DX8": "OFF",
+        "SAGE_USE_SDL3": "ON",
+        "SAGE_USE_OPENAL": "OFF",
+        "SAGE_USE_MINIAUDIO": "ON",
+        "SAGE_USE_GLM": "ON",
+        "RTS_CRASHDUMP_ENABLE": "OFF",
+        "RTS_BUILD_OPTION_FFMPEG": "ON",
+        "RTS_BUILD_OPTION_LTO": "ON",
+        "SAGE_USE_GAMESPY": "OFF"
+      }
+    },
+    {
+      "name": "macos-vulkan",
+      "displayName": "macOS (MoltenVK + SDL3 + MiniAudio) arm64 Native",
+      "inherits": "default-vcpkg",
+      "generator": "Ninja",
+      "hidden": false,
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_OSX_ARCHITECTURES": "arm64",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "15.0",
+        "VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/cmake/triplets",
+        "SAGE_USE_DX8": "OFF",
+        "SAGE_USE_SDL3": "ON",
+        "SAGE_USE_OPENAL": "OFF",
+        "SAGE_USE_MINIAUDIO": "ON",
+        "SAGE_USE_GLM": "ON",
+        "SAGE_USE_MOLTENVK": "ON",
+        "RTS_CRASHDUMP_ENABLE": "OFF",
+        "RTS_BUILD_OPTION_FFMPEG": "ON",
+        "RTS_BUILD_OPTION_LTO": "ON",
+        "SAGE_USE_GAMESPY": "OFF"
+      },
+      "environment": {
+        "PKG_CONFIG_PATH": "/opt/homebrew/lib/pkgconfig"
+      },
+      "description": "Phase 5 macOS port: arm64 native (Apple Silicon) with MoltenVK for graphics, SDL3 for windowing, MiniAudio for audio."
+    },
+    {
+      "name": "macos-intel",
+      "displayName": "macOS (Metal + SDL3 + MiniAudio) x86_64 Native",
+      "inherits": "macos-vulkan",
+      "hidden": false,
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_OSX_ARCHITECTURES": "x86_64",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "11.0",
+        "CMAKE_CXX_FLAGS": "-include \"${sourceDir}/cmake/compat/apple_bit_cast.h\"",
+        "CMAKE_IGNORE_PREFIX_PATH": "/usr/local;/opt/local",
+        "VCPKG_TARGET_TRIPLET": "x64-osx",
+        "VCPKG_HOST_TRIPLET": "x64-osx",
+        "SAGE_USE_MOLTENVK": "OFF",
+        "SAGE_GFX_DXVK": "OFF",
+        "SAGE_GFX_VULKAN": "OFF",
+        "SAGE_GFX_METAL": "ON",
+        "SAGE_GFX_OPENGL": "ON",
+        "SAGE_USE_GAMESPY": "OFF",
+        "SAGE_SDL3_IMAGE_BUILTIN": "ON",
+        "SDLIMAGE_BACKEND_IMAGEIO": "OFF"
+      },
+      "environment": {
+        "PKG_CONFIG_PATH": ""
+      },
+      "description": "macOS x86_64 native (Intel Macs, macOS 11 or later) with Metal for graphics, SDL3 for windowing, MiniAudio for audio. Zero Hour only. No DXVK/MoltenVK, no online multiplayer and no LAN direct connect."
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "win64",
+      "configurePreset": "win64",
+      "displayName": "Build Windows 64bit RelWithDebInfo",
+      "description": "Build Windows 64bit RelWithDebInfo",
+      "configuration": "RelWithDebInfo"
+    },
+    {
+      "name": "linux64-deploy",
+      "configurePreset": "linux64-deploy",
+      "displayName": "Build Linux 64-bit DXVK/SDL3/MiniAudio Release",
+      "description": "Build Linux 64-bit with DXVK graphics, SDL3 windowing, and MiniAudio audio (recommended)"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "win64",
+      "inherits": "default",
+      "configurePreset": "win64",
+      "displayName": "Test Windows 64bit RelWithDebInfo",
+      "description": "Test Windows 64bit RelWithDebInfo",
+      "configuration": "RelWithDebInfo"
+    }
+  ],
+  "workflowPresets": []
+}
