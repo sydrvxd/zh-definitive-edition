@@ -4,6 +4,8 @@
 (EA hat dieses Produkt nicht gebilligt und unterstützt es nicht.)
 
 Engine für C&C Generals Zero Hour, kein Produkt von EA: 64 Bit, Direct3D 11, stabile Partien im LAN mit automatischer Reparatur.
+EA has not endorsed and does not support this product.
+
 Läuft mit den Dateien eines eigenen Exemplars des Originalspiels. Herkunft und Lizenz: [CREDITS.md](CREDITS.md), [LICENSE.md](LICENSE.md).
 
 ## Aufbau
@@ -31,11 +33,17 @@ Das Skript baut mit Visual Studio 2019 oder neuer. vcpkg wird über `VCPKG_ROOT`
 
     pwsh setup.ps1 -Stage build/stage
 
-Packt den zusammengestellten Ordner in eine Datei unter `build/setup`. Hinein kommen nur Dateien der festen Liste im Skript, eine unbekannte Datei bricht ab, Bilder aus dem Originalspiel bleiben draußen. `-Private` nimmt sie für die eigenen Computer dazu, diese Datei nicht weitergeben.
+Packt den zusammengestellten Ordner in eine Datei unter `build/setup`. Hinein kommen nur Dateien der festen Liste im Skript, eine unbekannte Datei bricht ab. Die großen Packs mit Modellen und Bildern liegen gepackt in Datenteilen unter 2 GB daneben (`…-Data-1.bin` und so weiter), alle gehören in denselben Ordner. Bei einer neuen Version braucht das Setup nur die Teile mit Packs, die sich geändert haben. Beim ersten Mal dauert das Packen rund eine Viertelstunde, danach liegen die Blöcke in `build/setup-cache`.
 Die Nummer am Ende (zum Beispiel `0.1.0-222197`) entsteht aus den SHA-256-Werten aller Dateien des Spiels. Steht bei allen dieselbe, haben alle dasselbe Spiel: im Setup, in Windows unter „Apps“ und im Spiel unter „Optionen“.
 Ohne Fenster: `/S "/D=Ordner" "/GAME=Ordner des Originalspiels"`, alle Angaben und die Rückgabewerte stehen am Anfang von `Tools/Setup/Setup.cs`.
 
     pwsh Tests/Setup/setup.ps1 -Setup <Datei> -Original <Originalspiel> -Work <leerer Ordner>
+
+Die Packs enthalten auch Teile des Originalspiels (Knochen, Bewegungen, überarbeitete Bilder). [EA erlaubt das in Mods](https://www.ea.com/games/command-and-conquer/news/modding-faq), solange sie kostenlos sind. Nicht erlaubt sind Musik, Logos und Marken von EA, und fremde Mods gehören auch nicht hinein. `python Tools/Setup/nologos.py <Pictures.pack> <neue Datei>` nimmt die Logos heraus, das Skript prüft das. Auf die Webseite gehört ganz oben der Satz „EA has not endorsed and does not support this product.“ Neben das Setup legt das Skript den Quellcode desselben Standes und den von FFmpeg, beides gehört laut Lizenz an dieselbe Stelle wie der Download.
+
+## Protokoll jeder Partie
+
+Jede Partie gegen den Computer oder im Netz hinterlässt eine Datei in `MatchLogs` (`MatchLog.h`): die Aufzeichnung ohne Namen, Adressen und Uhrzeit und alle 30 Sekunden, was jeder Spieler hat. Verschickt wird nichts, der Knopf „Share match“ legt eine Kopie in `MatchLogs/Share`. `python Tools/MatchLog/matchlog.py show|builds|table|replay|check <Datei>` liest sie, `check` rechnet die Partie mit demselben Programmstand nach.
 
 ## Physik im Bild
 
@@ -57,7 +65,7 @@ Das baut den eingecheckten Stand, führt alle Einzeltests aus und spielt dann gl
 
 Einzeln:
 
-    pwsh stage.ps1 -Out build/stage -Packs <Ordner mit AdvancedAI.pack und Effects.pack> -GamePath <Ordner des Originalspiels>
+    pwsh stage.ps1 -Out build/stage -Packs <Ordner mit Effects.pack> -GamePath <Ordner des Originalspiels>
     pwsh build.ps1 -Tests
     pwsh Tests/Lan/regression.ps1
     pwsh -Command "./Tests/Lan/lan.ps1 -Seeds 11,42 -Frames 3600 -JoinOpt desync1500again900"

@@ -21,9 +21,12 @@
 
 #include "Common/GameCommon.h"
 #include "Common/Player.h"
+#include "Common/PlayerList.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/TerrainLogic.h"
 
 namespace Definitive
 {
@@ -35,7 +38,15 @@ inline Real distance( const Coord3D &a, const Coord3D &b )
 	return WWMath::Sqrtf( sqr( a.x - b.x ) + sqr( a.y - b.y ) );
 }
 
-enum class Part : Int { Army, Production, Heroes, Care, Capture };
+// The distance of a place to the way between two others
+inline Real distanceToWay( const Coord3D &p, const Coord3D &a, const Coord3D &b )
+{
+	const Real dx = b.x - a.x, dy = b.y - a.y;
+	const Real t = std::clamp( WWMath::Div_Safe( (p.x - a.x) * dx + (p.y - a.y) * dy, dx * dx + dy * dy, 0.0f ), 0.0f, 1.0f );
+	return WWMath::Sqrtf( sqr( a.x + dx * t - p.x ) + sqr( a.y + dy * t - p.y ) );
+}
+
+enum class Part : Int { Army, Production, Heroes, Care, Capture, Base, Research, Powers, Air, Helicopters };
 
 // TRUE every so many frames. The players and their parts take turns, so that not all of them look at everything in the same frame.
 inline Bool isTurn( UnsignedInt &next, UnsignedInt every, const Player &player, Part part )
@@ -54,6 +65,49 @@ inline Real healthOf( const Object *obj )
 {
 	const BodyModuleInterface *body = obj->getBodyModule();
 	return body && body->getMaxHealth() > 0.0f ? WWMath::Div_Safe( body->getHealth(), body->getMaxHealth(), 1.0f ) : 1.0f;
+}
+
+// The finished buildings of a player
+template< typename Function >
+void forEachBuilding( const Player &player, const Function &function )
+{
+	for( Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject() )
+		if( obj->getControllingPlayer() == &player && obj->isKindOf( KINDOF_STRUCTURE ) && !obj->isEffectivelyDead() && !obj->testStatus( OBJECT_STATUS_UNDER_CONSTRUCTION ) && !obj->testStatus( OBJECT_STATUS_SOLD ) )
+			function( *obj );
+}
+
+// Those that produce units or research something
+template< typename Function >
+void forEachFactory( const Player &player, const Function &function )
+{
+	forEachBuilding( player, [&function]( Object &building )
+	{
+		if( ProductionUpdateInterface *production = building.getProductionUpdateInterface() )
+			function( building, *production );
+	} );
+}
+
+// Where the enemy has started. All players know these places from the map.
+inline Bool findEnemyBase( Player &player, Coord3D &pos )
+{
+	Player *enemy = player.getCurrentEnemy();
+	for( Int i = 0; i < ThePlayerList->getPlayerCount(); ++i )
+	{
+		Player *other = enemy ? enemy : ThePlayerList->getNthPlayer( i );
+		if( other != &player && other->isPlayableSide() && player.getRelationship( other->getDefaultTeam() ) == ENEMIES )
+		{
+			AsciiString name;
+			name.format( "Player_%d_Start", other->getMpStartIndex() + 1 );
+			if( const Waypoint *way = TheTerrainLogic->getWaypointByName( name ) )
+			{
+				pos = *way->getLocation();
+				return TRUE;
+			}
+		}
+		if( enemy )
+			break;
+	}
+	return FALSE;
 }
 
 // Maverick plays with the fog: buildings stay known once they were seen, everything else only as long as it is seen

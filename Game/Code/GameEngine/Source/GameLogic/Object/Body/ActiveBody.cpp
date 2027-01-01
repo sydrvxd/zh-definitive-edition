@@ -697,7 +697,7 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 	Player *controllingPlayer = obj->getControllingPlayer();
 	const Bool retaliates = controllingPlayer &&
 													(controllingPlayer->getPlayerType() == PLAYER_HUMAN ||
-													 controllingPlayer->isMaverickAIPlayer());
+													 controllingPlayer->isMaverickAIPlayer() || controllingPlayer->isHelpedAIPlayer());
 	if( controllingPlayer && controllingPlayer->isLogicalRetaliationModeEnabled() && retaliates )
 	{
 		if( shouldRetaliateAgainstAggressor(obj, damager))
@@ -754,9 +754,9 @@ Bool ActiveBody::shouldRetaliateAgainstAggressor(Object *obj, Object *damager)
 	if (distSqr > sqr(TheAI->getAiData()->m_maxRetaliateDistance)) {
 		return false;
 	}
-	// Only human players and cooperative Maverick Army AIs retaliate.
+	// Only human players, Maverick and the helped levels retaliate.
 	if (obj->getControllingPlayer()->getPlayerType() != PLAYER_HUMAN &&
-			!obj->getControllingPlayer()->isMaverickAIPlayer()) {
+			!obj->getControllingPlayer()->isMaverickAIPlayer() && !obj->getControllingPlayer()->isHelpedAIPlayer()) {
 		return false;
 	}
 	// Drones never retaliate. [8/25/2003]

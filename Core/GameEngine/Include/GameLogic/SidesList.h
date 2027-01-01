@@ -159,7 +159,7 @@ public:
 	SidesInfo *findSideInfo(AsciiString name, Int* index = nullptr);
 	SidesInfo *findSkirmishSideInfo(AsciiString name, Int* index = nullptr);
 
-	void prepareForMP_or_Skirmish(); // After a map is loaded, save & clear any players.
+	void prepareForMP_or_Skirmish( Bool withGuests ); // After a map is loaded, save & clear any players.
 
 	Int getNumTeams() { return m_teamrec.getNumTeams(); }
 	void emptyTeams();
@@ -204,6 +204,8 @@ protected:
 	TeamsInfoRec	m_teamrec;
 	TeamsInfoRec	m_skirmishTeamrec;
 
+	void readSkirmishScripts( const AsciiString& path );
+	void addGuests();
 	Bool validateAllyEnemyList(const AsciiString& tname, AsciiString& allies);
 };
 

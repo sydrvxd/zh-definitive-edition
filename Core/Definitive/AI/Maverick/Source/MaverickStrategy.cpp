@@ -17,6 +17,8 @@
 #include "PreRTS.h"
 
 #include "Common/Player.h"
+#include "Common/PlayerList.h"
+#include "Common/Team.h"
 #include "Common/ThingTemplate.h"
 #include "Definitive/AI/Maverick/MaverickStrategy.h"
 
@@ -49,10 +51,41 @@ const Experience s_experience[] =
 
 const Strategy &strategyOf( const Player &player )
 {
-	static const Strategy common = { 0, FALSE };
-	// Lives from its jets: early ground troops only take the money from them
-	static const Strategy airForce = { 480 * LOGICFRAMES_PER_SECOND, TRUE };
-	return player.getSide().compareNoCase( "AmericaAirForceGeneral" ) == 0 ? airForce : common;
+	static const Strategy usa = { 0, FALSE, 2, 3, 0.25f, 4, {
+		{ Role::Power, 1 }, { Role::Supply, 1 }, { Role::Barracks, 1 }, { Role::Vehicles, 1 },
+		{ Role::Defense, 1 }, { Role::Supply, 2 }, { Role::Vehicles, 2 }, { Role::Defense, 2 }, { Role::Technology, 1 }, { Role::Income, 1 }, { Role::Defense, 4 }, { Role::Supply, 3 },
+		{ Role::Income, 3 }, { Role::Airfield, 1 }, { Role::Vehicles, 3 }, { Role::Defense, 6 }, { Role::Superweapon, 1 }, { Role::Income, 5 }, { Role::Defense, 9 }, { Role::Superweapon, 2 }, { Role::Income, 7 }, { Role::Defense, 12 } } };
+	static const Strategy china = { 0, FALSE, 2, 4, 0.25f, 4, {
+		{ Role::Power, 1 }, { Role::Supply, 1 }, { Role::Barracks, 1 }, { Role::Vehicles, 1 },
+		{ Role::Defense, 1 }, { Role::Supply, 2 }, { Role::Vehicles, 2 }, { Role::Defense, 2 }, { Role::Technology, 1 }, { Role::Supply, 3 }, { Role::Defense, 4 }, { Role::Vehicles, 3 },
+		{ Role::Income, 1 }, { Role::Hacker, 4 }, { Role::Defense, 6 }, { Role::Superweapon, 1 }, { Role::Hacker, 8 }, { Role::Airfield, 1 }, { Role::Vehicles, 4 }, { Role::Defense, 9 }, { Role::Hacker, 12 }, { Role::Superweapon, 2 }, { Role::Hacker, 16 }, { Role::Defense, 12 } } };
+	static const Strategy gla = { 0, FALSE, 2, 7, 0.25f, 3, {
+		{ Role::Supply, 1 }, { Role::Barracks, 1 }, { Role::Vehicles, 1 },
+		{ Role::Defense, 1 }, { Role::Supply, 2 }, { Role::Vehicles, 2 }, { Role::Defense, 2 }, { Role::Technology, 1 }, { Role::Income, 1 }, { Role::Defense, 4 }, { Role::Supply, 3 },
+		{ Role::Income, 3 }, { Role::Vehicles, 3 }, { Role::Defense, 6 }, { Role::Superweapon, 1 }, { Role::Income, 5 }, { Role::Defense, 9 }, { Role::Superweapon, 2 }, { Role::Income, 7 }, { Role::Defense, 12 } } };
+	// Lives from its jets: with the scripts early ground troops only take the money from their teams
+	static const Strategy airForce = { 480u * LOGICFRAMES_PER_SECOND, TRUE, 2, 3, 0.25f, 4, {
+		{ Role::Power, 1 }, { Role::Supply, 1 }, { Role::Barracks, 1 }, { Role::Airfield, 1 },
+		{ Role::Vehicles, 1 }, { Role::Defense, 1 }, { Role::Supply, 2 }, { Role::Airfield, 2 }, { Role::Defense, 2 }, { Role::Technology, 1 }, { Role::Income, 1 }, { Role::Defense, 4 }, { Role::Supply, 3 },
+		{ Role::Income, 3 }, { Role::Vehicles, 2 }, { Role::Defense, 6 }, { Role::Superweapon, 1 }, { Role::Income, 5 }, { Role::Defense, 9 }, { Role::Superweapon, 2 }, { Role::Income, 7 }, { Role::Defense, 12 } } };
+	const AsciiString side = player.getBaseSide();
+	if( player.getSide().compareNoCase( "AmericaAirForceGeneral" ) == 0 )
+		return airForce;
+	return strstr( side.str(), "China" ) ? china : strstr( side.str(), "GLA" ) ? gla : usa;
+}
+
+const Storm *stormAgainst( const Player &player )
+{
+	static const Storm storm = { 0.6f, 10.0f, 0.3f, 0.5f, 10.0f, 6.0f, 8000, 5000 }; // confirmed with 110 pairs of matches
+	if( !player.livesOnItsIncome() )
+		return nullptr;
+	for( Int i = 0; i < ThePlayerList->getPlayerCount(); ++i )
+	{
+		const Player *other = ThePlayerList->getNthPlayer( i );
+		if( other != &player && other->getSide().compareNoCase( "AmericaAirForceGeneral" ) == 0 && player.getRelationship( other->getDefaultTeam() ) == ENEMIES )
+			return &storm;
+	}
+	return nullptr;
 }
 
 Real experienceWith( const ThingTemplate &kind )

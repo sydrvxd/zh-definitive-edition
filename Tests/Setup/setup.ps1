@@ -13,6 +13,7 @@ function Install($dir, $options = '/NOREG /NOLINK', $game = $Original, $file = $
 function Tree($dir) { if (Test-Path -LiteralPath $dir) { Get-ChildItem -LiteralPath $dir -Recurse -File -Force | ForEach-Object { "$($_.FullName.Substring($dir.Length + 1)) $((Get-FileHash -LiteralPath $_.FullName).Hash)" } | Sort-Object } }
 function Gone($dir) { for ($i = 0; $i -lt 40 -and (Test-Path -LiteralPath $dir); $i++) { Start-Sleep -Milliseconds 250 }; -not (Test-Path -LiteralPath $dir) }
 function Entries { @(Get-ChildItem (Split-Path $key) | Select-Object -ExpandProperty PSChildName) -join '|' }
+$parts = @(Get-ChildItem ($Setup -replace '\.exe$', '-Data-*.bin')); $packs = $parts.Count -gt 0 # the data files of a setup with models and pictures
 $before = Tree $Original; $entries = Entries; $hadLink = Test-Path $link
 
 # ---- new, in a folder with difficult characters
@@ -31,7 +32,7 @@ Set-Content -LiteralPath "$a\Packs\Old.pack" 'old'; Set-Content -LiteralPath "$a
 $l = ($files -replace '^version .*', 'version 0.0.9') + @('Old.pack', 'Pictures.pack' | ForEach-Object { "$($_ -eq 'Old.pack' ? 'G' : 'P') 5 $((Get-FileHash -LiteralPath "$a\Packs\$_").Hash.ToLower()) Packs\$_" }); Set-Content -LiteralPath "$a\Setup\Files.txt" $l
 $c = Install $a; Test 'over an older version' ($c -eq 0 -and (Get-Content $log -Raw) -match 'replaces 0\.0\.9-') "exit code $c"
 $now = Tree $a; Test 'all files are new, old ones gone' (-not ($first | Where-Object { $_ -notin $now -and $_ -notmatch 'Files\.txt' }) -and -not (Test-Path -LiteralPath "$a\Packs\Old.pack") -and -not ($now -match '\.(new|old) '))
-Test 'own pictures and files of the user stay' ((Test-Path -LiteralPath "$a\Packs\Pictures.pack") -and (Test-Path -LiteralPath "$a\mine.txt"))
+Test 'packs stay with a setup of the program only' ((Test-Path -LiteralPath "$a\Packs\Pictures.pack") -ne $packs); Test 'files of the user stay' ( (Test-Path -LiteralPath "$a\mine.txt"))
 
 # ---- the game is running, a file is in use
 Copy-Item -LiteralPath "$env:windir\System32\PING.EXE" "$Work\ping.exe"; $real = [IO.File]::ReadAllBytes("$a\ZHDefinitive.exe"); [IO.File]::WriteAllBytes("$a\ZHDefinitive.exe", [IO.File]::ReadAllBytes("$Work\ping.exe"))
@@ -42,9 +43,25 @@ $state = Tree $a; $hold = [IO.File]::Open("$a\Packs\Core.pack", 'Open', 'Read', 
 Test 'file in use: refused, nothing changed' ($c -eq 5 -and "$(Tree $a)" -eq "$state") "exit code $c"
 $bytes = [IO.File]::ReadAllBytes("$a\Packs\Core.pack"); $bytes[5000000] = $bytes[5000000] -bxor 1; [IO.File]::WriteAllBytes("$a\Packs\Core.pack", $bytes)
 $c = Run $un '/CHECK'; Test 'check finds a single changed bit' ($c -eq 7 -and (Get-Content $log -Raw) -match 'Packs\\Core\.pack') "exit code $c"
-$bytes = [IO.File]::ReadAllBytes($Setup); $bytes[[int]($bytes.Length / 2)] = $bytes[[int]($bytes.Length / 2)] -bxor 1; [IO.File]::WriteAllBytes("$Work\damaged.exe", $bytes); $state = Tree $a
+$bytes = [IO.File]::ReadAllBytes($Setup); $bytes[[int]($bytes.Length / 2)] = $bytes[[int]($bytes.Length / 2)] -bxor 1; [IO.File]::WriteAllBytes("$Work\damaged.exe", $bytes); foreach ($p in $parts) { $null = New-Item -ItemType HardLink "$Work\$($p.Name)" -Target $p.FullName }; $state = Tree $a
 $c = Install $a -file "$Work\damaged.exe"; Test 'damaged setup: refused, nothing changed' ($c -eq 7 -and "$(Tree $a)" -eq "$state") "exit code $c"
 $c = Install "$Work\d" -file "$Work\damaged.exe"; Test 'damaged setup: no new folder left over' ($c -eq 7 -and -not (Test-Path "$Work\d")) "exit code $c"
+
+# ---- data files
+if (-not $packs) { 'left out: data files, this is a setup of the program only' } else {
+	New-Item -ItemType Directory "$Work\s" | Out-Null; $s = "$Work\s\$(Split-Path $Setup -Leaf)"; Copy-Item $Setup $s; $last = $parts[-1]
+	foreach ($p in $parts | Select-Object -SkipLast 1) { $null = New-Item -ItemType HardLink "$Work\s\$($p.Name)" -Target $p.FullName }
+	$c = Install "$Work\d" -file $s; Test 'data file missing: refused, nothing written' ($c -eq 11 -and -not (Test-Path "$Work\d") -and (Get-Content $log -Raw) -match [regex]::Escape($last.Name)) "exit code $c"
+	$bytes = [IO.File]::ReadAllBytes($last.FullName); [IO.File]::WriteAllBytes("$Work\s\$($last.Name)", $bytes[0..([int]($bytes.Length / 2))])
+	$c = Install "$Work\d" -file $s; Test 'data file cut off: refused, nothing written' ($c -eq 11 -and -not (Test-Path "$Work\d")) "exit code $c"
+	$bytes[[int]($bytes.Length / 2)] = $bytes[[int]($bytes.Length / 2)] -bxor 1; [IO.File]::WriteAllBytes("$Work\s\$($last.Name)", $bytes)
+	$c = Install "$Work\d" -file $s; Test 'data file damaged: refused, nothing left over' ($c -eq 7 -and -not (Test-Path "$Work\d") -and (Get-Content $log -Raw) -match [regex]::Escape($last.Name)) "exit code $c"
+	Remove-Item "$Work\s\*.bin"; $c = Install $a -file $s; $x = Run $un '/CHECK'; Test 'packs already there: needs no data files' ($c -eq 0 -and $x -eq 0) "exit codes $c $x"; $state = Tree $a # the test before left a damaged Core.pack
+	$pack = (($files -match '^P ') | Select-Object -Last 1).Split(' ', 4)[3]; $b = [IO.File]::ReadAllBytes("$a\$pack"); $b[-1] = $b[-1] -bxor 1; [IO.File]::WriteAllBytes("$a\$pack", $b)
+	$c = Install $a -file $s; Test 'one pack changed: asks for its data files' ($c -eq 11) "exit code $c"
+	foreach ($n in [regex]::Matches((Get-Content $log -Raw), '[\w.-]+-Data-\d+\.bin').Value | Sort-Object -Unique) { $null = New-Item -ItemType HardLink "$Work\s\$n" -Target "$(Split-Path $Setup)\$n" }
+	$c = Install $a -file $s; Test 'one pack changed: replaced with these alone' ($c -eq 0 -and "$(Tree $a)" -eq "$state" -and (Get-ChildItem "$Work\s\*.bin").Count -lt $parts.Count) "exit code $c"
+}
 
 # ---- original game missing, incomplete, damaged, changed
 New-Item -ItemType Directory "$Work\empty", "$Work\orig\Data\Scripts", "$Work\orig\ZH_Generals" | Out-Null
@@ -57,8 +74,9 @@ $c = Install "$Work\b" -game "$Work\orig"; $t = Get-Content $log -Raw; Test 'ori
 
 # ---- folders that cannot be used
 New-Item -ItemType Directory "$Work\other" | Out-Null; Set-Content "$Work\other\x.txt" 'x'
-foreach ($d in "$Original\sub", "$Work\other", "$Work\Привет", 'F:\', "$env:ProgramFiles\ZH Definitive Edition Test") { $c = Install $d; Test "refused: $d" ($c -eq 6) "exit code $c" }
-Test 'nothing written there' (-not (Test-Path "$Original\sub") -and (Get-ChildItem "$Work\other").Count -eq 1 -and -not (Test-Path "$Work\Привет") -and -not (Test-Path "$env:ProgramFiles\ZH Definitive Edition Test"))
+foreach ($d in "$Original\sub", "$Work\other", 'F:\', "$env:ProgramFiles\ZH Definitive Edition Test") { $c = Install $d; Test "refused: $d" ($c -eq 6) "exit code $c" }
+Test 'nothing written there' (-not (Test-Path "$Original\sub") -and (Get-ChildItem "$Work\other").Count -eq 1 -and -not (Test-Path "$env:ProgramFiles\ZH Definitive Edition Test"))
+$c = Install "$Work\Привет"; Test 'folder with letters of another language' ($c -eq 0 -and (Test-Path "$Work\Привет\ZHDefinitive.exe")) "exit code $c"
 $c = Run $Setup '/XYZ'; Test 'unknown option' ($c -eq 2) "exit code $c"
 $c = Run $Setup "/NOREG /NOLINK `"/GAME=$Original`" /D=$Work\not in quotes"; Test 'folder with spaces, not in quotes' ($c -eq 0 -and (Test-Path "$Work\not in quotes\ZHDefinitive.exe")) "exit code $c"
 $c = Install "$Work\runtime" '/NOREG /NOLINK /RUNTIME'; Test 'with the Visual C++ runtime next to the game' ($c -eq 0 -and (Test-Path "$Work\runtime\msvcp140.dll") -and -not (Test-Path "$a\msvcp140.dll")) "exit code $c"

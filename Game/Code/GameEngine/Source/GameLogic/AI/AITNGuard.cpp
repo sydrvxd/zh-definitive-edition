@@ -231,7 +231,7 @@ Bool AITNGuardMachine::lookForInnerTarget()
 						continue;
 					}
 					const UnsignedInt *lastDamageTimestamp = body->getLastDamageTimestamp();
-					if (lastDamageTimestamp && *lastDamageTimestamp + TheAI->getAiData()->m_guardEnemyScanRate > TheGameLogic->getFrame()) {
+					if (lastDamageTimestamp && *lastDamageTimestamp + TheAI->getAiData(currentTunnel)->m_guardEnemyScanRate > TheGameLogic->getFrame()) {
 						// winner.
 						ObjectID attackerID = info->in.m_sourceID;
 						Object *attacker = TheGameLogic->findObjectByID(attackerID);
@@ -335,7 +335,7 @@ StateReturnType AITNGuardInnerState::onEnter()
 		DEBUG_LOG(("Unexpected null nemesis in AITNGuardInnerState."));
 		return STATE_SUCCESS;
 	}
-	m_exitConditions.m_attackGiveUpFrame = TheGameLogic->getFrame() + TheAI->getAiData()->m_guardChaseUnitFrames;
+	m_exitConditions.m_attackGiveUpFrame = TheGameLogic->getFrame() + TheAI->getAiData(getMachineOwner())->m_guardChaseUnitFrames;
 
 	m_attackState = newInstance(AIAttackState)(getMachine(), false, true, false, &m_exitConditions);
 
@@ -389,7 +389,7 @@ StateReturnType AITNGuardInnerState::update()
 		if (teamVictim)
 		{
 			getGuardMachine()->setNemesisID(teamVictim->getID());
-			m_exitConditions.m_attackGiveUpFrame = TheGameLogic->getFrame() + TheAI->getAiData()->m_guardChaseUnitFrames;
+			m_exitConditions.m_attackGiveUpFrame = TheGameLogic->getFrame() + TheAI->getAiData(getMachineOwner())->m_guardChaseUnitFrames;
 			return STATE_CONTINUE;
 		}
 
@@ -398,7 +398,7 @@ StateReturnType AITNGuardInnerState::update()
 			nemesis = tunnels->getCurNemesis();
 			if (nemesis) {
 				getGuardMachine()->setNemesisID(nemesis->getID());
-				m_exitConditions.m_attackGiveUpFrame = TheGameLogic->getFrame() + TheAI->getAiData()->m_guardChaseUnitFrames;
+				m_exitConditions.m_attackGiveUpFrame = TheGameLogic->getFrame() + TheAI->getAiData(getMachineOwner())->m_guardChaseUnitFrames;
 				return STATE_CONTINUE;
 			}
 		}
@@ -499,7 +499,7 @@ StateReturnType AITNGuardOuterState::onEnter()
 		return STATE_SUCCESS;
 	}
 
-	m_exitConditions.m_attackGiveUpFrame = TheGameLogic->getFrame() + TheAI->getAiData()->m_guardChaseUnitFrames;
+	m_exitConditions.m_attackGiveUpFrame = TheGameLogic->getFrame() + TheAI->getAiData(getMachineOwner())->m_guardChaseUnitFrames;
 	m_attackState = newInstance(AIAttackState)(getMachine(), false, true, false, &m_exitConditions);
 	m_attackState->getMachine()->setGoalObject(nemesis);
 
@@ -526,7 +526,7 @@ StateReturnType AITNGuardOuterState::update()
 			return STATE_SUCCESS;
 		}
 
-		m_exitConditions.m_attackGiveUpFrame = TheGameLogic->getFrame() + TheAI->getAiData()->m_guardChaseUnitFrames;
+		m_exitConditions.m_attackGiveUpFrame = TheGameLogic->getFrame() + TheAI->getAiData(getMachineOwner())->m_guardChaseUnitFrames;
 		m_attackState = newInstance(AIAttackState)(getMachine(), false, true, false, &m_exitConditions);
 		m_attackState->getMachine()->setGoalObject(nemesis);
 
@@ -612,7 +612,7 @@ void AITNGuardReturnState::loadPostProcess()
 StateReturnType AITNGuardReturnState::onEnter()
 {
 	UnsignedInt now = TheGameLogic->getFrame();
-	m_nextReturnScanTime = now + GameLogicRandomValue(0, TheAI->getAiData()->m_guardEnemyReturnScanRate);
+	m_nextReturnScanTime = now + GameLogicRandomValue(0, TheAI->getAiData(getMachineOwner())->m_guardEnemyReturnScanRate);
 
 	if (getMachineOwner()->getContainedBy()) {
 		// we are already inside our tunnel.  Return success. jba [8/24/2003]
@@ -717,7 +717,7 @@ StateReturnType AITNGuardIdleState::onEnter()
 	// first time thru, use a random amount so that everyone doesn't scan on the same frame,
 	// to avoid "spikes".
 	UnsignedInt now = TheGameLogic->getFrame();
-	m_nextEnemyScanTime = now + GameLogicRandomValue(0, TheAI->getAiData()->m_guardEnemyScanRate);
+	m_nextEnemyScanTime = now + GameLogicRandomValue(0, TheAI->getAiData(getMachineOwner())->m_guardEnemyScanRate);
 
 	getMachineOwner()->getAI()->friend_setGoalObject(nullptr);
 	return STATE_CONTINUE;
@@ -732,7 +732,7 @@ StateReturnType AITNGuardIdleState::update()
 	if (now < m_nextEnemyScanTime)
 		return STATE_SLEEP(m_nextEnemyScanTime - now);
 
-	m_nextEnemyScanTime = now + TheAI->getAiData()->m_guardEnemyScanRate;
+	m_nextEnemyScanTime = now + TheAI->getAiData(getMachineOwner())->m_guardEnemyScanRate;
 
 	getMachineOwner()->getAI()->friend_setGoalObject(nullptr);
 
@@ -860,7 +860,7 @@ StateReturnType AITNGuardAttackAggressorState::onEnter()
 	}
 	if (tunnels) tunnels->updateNemesis(nemesis);
 
-	m_exitConditions.m_attackGiveUpFrame = TheGameLogic->getFrame() + TheAI->getAiData()->m_guardChaseUnitFrames;
+	m_exitConditions.m_attackGiveUpFrame = TheGameLogic->getFrame() + TheAI->getAiData(getMachineOwner())->m_guardChaseUnitFrames;
 	m_attackState = newInstance(AIAttackState)(getMachine(), true, true, false, &m_exitConditions);
 	m_attackState->getMachine()->setGoalObject(nemesis);
 

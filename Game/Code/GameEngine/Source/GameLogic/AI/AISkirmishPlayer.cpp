@@ -187,7 +187,7 @@ void AISkirmishPlayer::processBaseBuilding()
 			if (info->getObjectID()==INVALID_ID && info->getObjectTimestamp()>0) {
 				// this object was built at some time, and got destroyed at or near objectTimestamp.
 				// Wait a few seconds before initiating a rebuild.
-				if (info->getObjectTimestamp()+TheAI->getAiData()->m_rebuildDelaySeconds*LOGICFRAMES_PER_SECOND > TheGameLogic->getFrame()) {
+				if (info->getObjectTimestamp()+TheAI->getAiData(m_player)->m_rebuildDelaySeconds*LOGICFRAMES_PER_SECOND > TheGameLogic->getFrame()) {
 					continue;
 				}	else {
 					DEBUG_LOG(("Enabling rebuild for %s", info->getTemplateName().str()));
@@ -262,11 +262,11 @@ void AISkirmishPlayer::processBaseBuilding()
 				bldgInfo->decrementNumRebuilds();
 
 				m_readyToBuildStructure = false;
-				m_structureTimer = TheAI->getAiData()->m_structureSeconds*static_cast<float>(LOGICFRAMES_PER_SECOND);
-				if (m_player->getMoney()->countMoney() < TheAI->getAiData()->m_resourcesPoor) {
-					m_structureTimer = m_structureTimer/TheAI->getAiData()->m_structuresPoorMod;
-				}	else if (m_player->getMoney()->countMoney() > TheAI->getAiData()->m_resourcesWealthy) {
-					m_structureTimer = m_structureTimer/TheAI->getAiData()->m_structuresWealthyMod;
+				m_structureTimer = TheAI->getAiData(m_player)->m_structureSeconds*static_cast<float>(LOGICFRAMES_PER_SECOND);
+				if (m_player->getMoney()->countMoney() < TheAI->getAiData(m_player)->m_resourcesPoor) {
+					m_structureTimer = m_structureTimer/TheAI->getAiData(m_player)->m_structuresPoorMod;
+				}	else if (m_player->getMoney()->countMoney() > TheAI->getAiData(m_player)->m_resourcesWealthy) {
+					m_structureTimer = m_structureTimer/TheAI->getAiData(m_player)->m_structuresWealthyMod;
 				}
 				m_frameLastBuildingBuilt = TheGameLogic->getFrame();
 				// only build one building per delay loop
@@ -297,11 +297,11 @@ void AISkirmishPlayer::processBaseBuilding()
 						bldgInfo->decrementNumRebuilds();
 
 						m_readyToBuildStructure = false;
-						m_structureTimer = TheAI->getAiData()->m_structureSeconds*LOGICFRAMES_PER_SECOND;
-						if (m_player->getMoney()->countMoney() < TheAI->getAiData()->m_resourcesPoor) {
-							m_structureTimer = m_structureTimer/TheAI->getAiData()->m_structuresPoorMod;
-						}	else if (m_player->getMoney()->countMoney() > TheAI->getAiData()->m_resourcesWealthy) {
-							m_structureTimer = m_structureTimer/TheAI->getAiData()->m_structuresWealthyMod;
+						m_structureTimer = TheAI->getAiData(m_player)->m_structureSeconds*LOGICFRAMES_PER_SECOND;
+						if (m_player->getMoney()->countMoney() < TheAI->getAiData(m_player)->m_resourcesPoor) {
+							m_structureTimer = m_structureTimer/TheAI->getAiData(m_player)->m_structuresPoorMod;
+						}	else if (m_player->getMoney()->countMoney() > TheAI->getAiData(m_player)->m_resourcesWealthy) {
+							m_structureTimer = m_structureTimer/TheAI->getAiData(m_player)->m_structuresWealthyMod;
 						}
 						m_frameLastBuildingBuilt = TheGameLogic->getFrame();
 					}
@@ -509,7 +509,7 @@ void AISkirmishPlayer::acquireEnemy()
 			Real curDistSqr = sqr(enemyPos.x-m_baseCenter.x) + sqr(enemyPos.y-m_baseCenter.y);
 
 			// GeneralsX @bugfix fbraz3 28/11/2026 Preserve exact retail acquireEnemy scoring for non-Maverick AIs (fixes 6p replay CRC regression from #463)
-			if (m_aiStrategy) {
+			if (m_aiStrategy && m_aiStrategy->scoresEnemies()) {
 				curDistSqr = m_aiStrategy->scoreEnemyForAcquire(*this, curPlayer, curDistSqr, inBadShape);
 			} else {
 				//Fudge for in bad shape.	 If an enemy is crippled, concentrate on the other ones.
@@ -569,7 +569,7 @@ Player *AISkirmishPlayer::getAiEnemy()
 */
 void AISkirmishPlayer::buildAIBaseDefense(Bool flank)
 {
-	const AISideInfo *resInfo = TheAI->getAiData()->m_sideInfo;
+	const AISideInfo *resInfo = TheAI->getAiData(m_player)->m_sideInfo;
 	AsciiString defenseTemplateName;
 	while (resInfo) {
 		if (resInfo->m_side == m_player->getSide()) {
@@ -640,7 +640,7 @@ void AISkirmishPlayer::buildAIBaseDefenseStructure(const AsciiString &thingName,
 		offset.y = goalPos.y-m_baseCenter.y;
 		offset.normalize();
 		Real defenseDistance = m_baseRadius;
-		defenseDistance += TheAI->getAiData()->m_skirmishBaseDefenseExtraDistance;
+		defenseDistance += TheAI->getAiData(m_player)->m_skirmishBaseDefenseExtraDistance;
 		offset.x *= defenseDistance;
 		offset.y *= defenseDistance;
 
@@ -1037,7 +1037,7 @@ void AISkirmishPlayer::adjustBuildList(BuildListInfo *list)
 	}
 
 	Real angle = 0;
-	if (TheAI->getAiData()->m_rotateSkirmishBases) {
+	if (TheAI->getAiData(m_player)->m_rotateSkirmishBases) {
 		switch (gridIndex) {
 			case 0 : angle = 0; break;
 			case 1 : angle = PI/4; break;// 45 degrees.
@@ -1086,11 +1086,17 @@ void AISkirmishPlayer::adjustBuildList(BuildListInfo *list)
  */
 void AISkirmishPlayer::newMap()
 {
+	if (m_aiStrategy && m_aiStrategy->plansItself())
+	{
+		m_player->setBuildList(nullptr); // the command center of the map stays where it is
+		m_aiStrategy->onNewMap(*this);
+		return;
+	}
 
 	/* Get our proper build list. */
 	AsciiString mySide = m_player->getSide();
 	DEBUG_LOG(("AI Player side is %s", mySide.str()));
-	const AISideBuildList *build = TheAI->getAiData()->m_sideBuildLists;
+	const AISideBuildList *build = TheAI->getAiData(m_player)->m_sideBuildLists;
 	while (build) {
 		if (build->m_side == mySide) {
 			BuildListInfo *buildList = build->m_buildList->duplicate();

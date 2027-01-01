@@ -64,6 +64,20 @@ Bool AreSlotListUpdatesEnabled()
 
 // -----------------------------------------------------------------------------
 
+// The line of the list that stands for this state. The computer players that were added later do not stand in the order of their numbers.
+static Int findLineOfState(GameWindow *combo, SlotState state)
+{
+	const Int lines = combo ? GadgetComboBoxGetLength(combo) : 0;
+	for (Int i = 0; i < lines; ++i)
+	{
+		if ((SlotState)(intptr_t)GadgetComboBoxGetItemData(combo, i) == state)
+			return i;
+	}
+	return state;
+}
+
+// -----------------------------------------------------------------------------
+
 void EnableAcceptControls(Bool Enabled, GameInfo *myGame, GameWindow *comboPlayer[],
 										GameWindow *comboColor[], GameWindow *comboPlayerTemplate[],
 										GameWindow *comboTeam[], GameWindow *buttonAccept[], GameWindow *buttonStart,
@@ -459,7 +473,7 @@ void UpdateSlotList( GameInfo *myGame, GameWindow *comboPlayer[],
 			}
 			else
 			{
-				GadgetComboBoxSetSelectedPos(comboPlayer[i], slot->getState(), TRUE);
+				GadgetComboBoxSetSelectedPos(comboPlayer[i], findLineOfState(comboPlayer[i], slot->getState()), TRUE);
         if( buttonAccept &&  buttonAccept[i] )
 				  buttonAccept[i]->winHide(TRUE);
 

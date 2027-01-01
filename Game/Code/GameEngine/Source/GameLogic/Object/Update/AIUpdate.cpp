@@ -4507,7 +4507,7 @@ void AIUpdateInterface::wakeUpAndAttemptToTarget()
 void AIUpdateInterface::resetNextMoodCheckTime()
 {
 	UnsignedInt now = TheGameLogic->getFrame();
-	m_nextMoodCheckTime = now + TheAI->getAiData()->m_forceIdleFramesCount;
+	m_nextMoodCheckTime = now + TheAI->getAiData(getObject())->m_forceIdleFramesCount;
 	m_randomlyOffsetMoodCheck = TRUE;
 }
 
@@ -4673,7 +4673,7 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 		}
 	}
 
-	if (TheAI->getAiData()->m_attackIgnoreInsignificantBuildings) {
+	if (TheAI->getAiData(obj)->m_attackIgnoreInsignificantBuildings) {
 		flags |= AI::IGNORE_INSIGNIFICANT_BUILDINGS;
 	}
 

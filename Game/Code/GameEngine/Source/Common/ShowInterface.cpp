@@ -20,6 +20,7 @@
 #include "GameClient/Display.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GadgetCheckBox.h"
+#include "GameClient/GadgetComboBox.h"
 #include "GameClient/GadgetSlider.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
@@ -35,6 +36,7 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/TerrainLogic.h"
+#include "GameNetwork/GameInfo.h"
 
 #include <vector>
 
@@ -234,6 +236,35 @@ static void logGraphics(const char* when)
 	LanSelfTest_log(line.str());
 }
 
+/// Chooses a line in a list with the mouse, as a person does it.
+static void choose(const char* name, Int line)
+{
+	GameWindow* combo = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey(AsciiString(name)));
+	GameWindow* list = combo ? GadgetComboBoxGetListBox(combo) : nullptr;
+	if (!list)
+		return;
+	ICoord2D size;
+	list->winGetScreenPosition(&s_mouse.x, &s_mouse.y);
+	list->winGetSize(&size.x, &size.y);
+	s_mouse.x += size.x / 3;
+	s_mouse.y += size.y * (2 * line + 1) / (2 * GadgetComboBoxGetLength(combo));
+	TheWindowManager->winProcessMouseEvent(GWM_NONE, &s_mouse, nullptr);
+	TheWindowManager->winProcessMouseEvent(GWM_LEFT_DOWN, &s_mouse, nullptr);
+	TheWindowManager->winProcessMouseEvent(GWM_LEFT_UP, &s_mouse, nullptr);
+}
+
+/// Writes down who plays in the skirmish that is being set up.
+static void logSlots()
+{
+	AsciiString line("SLOTS"), text;
+	for (Int i = 1; i < 4; ++i)
+	{
+		text.format(" %d", TheSkirmishGameInfo ? (Int)TheSkirmishGameInfo->getSlot(i)->getState() : -1);
+		line.concat(text);
+	}
+	LanSelfTest_log(line.str());
+}
+
 /// Goes through the menus. Returns false as soon as everything was shown.
 bool ShowMenus_update(UnsignedInt milliseconds, const char* map)
 {
@@ -300,12 +331,50 @@ bool ShowMenus_update(UnsignedInt milliseconds, const char* map)
 		{ "defaults", 900, []() { press("DefinitiveMenu.wnd:ButtonDefaults"); leave(); logGraphics("defaults"); } },
 		{ "", 3500, []() { press("DefinitiveMenu.wnd:ButtonAccept"); leave(); } },
 	};
+	static const Menu grades[] = // the two grades of Maverick, lines 5 and 6 of the list
+	{
+		{ "", 11000, []() {} }, // until the main menu is there
+		{ "", 3500, []() { TheShell->push("Menus/SkirmishGameOptionsMenu.wnd"); } },
+		{ "list", 700, []() { press("SkirmishGameOptionsMenu.wnd:ComboBoxPlayer1"); } },
+		{ "", 700, []() { choose("SkirmishGameOptionsMenu.wnd:ComboBoxPlayer1", 5); } },
+		{ "", 700, []() { press("SkirmishGameOptionsMenu.wnd:ComboBoxPlayer2"); } },
+		{ "", 700, []() { choose("SkirmishGameOptionsMenu.wnd:ComboBoxPlayer2", 6); } },
+		{ "", 700, []() { press("SkirmishGameOptionsMenu.wnd:ComboBoxPlayer3"); } },
+		{ "chosen", 700, []() { choose("SkirmishGameOptionsMenu.wnd:ComboBoxPlayer3", 4); logSlots(); } },
+		{ "fair", 700, []() { press("SkirmishGameOptionsMenu.wnd:ComboBoxPlayer1"); logSlots(); } },
+		{ "", 700, []() { choose("SkirmishGameOptionsMenu.wnd:ComboBoxPlayer1", 5); } },
+		{ "last", 700, []() { press("SkirmishGameOptionsMenu.wnd:ComboBoxPlayer7"); } },
+		{ "", 3500, []() { TheShell->pop(); } },
+		{ "", 2500, []() { press("MainMenu.wnd:ButtonSinglePlayer"); leave(); } },
+		{ "challenge", 3500, []() { press("MainMenu.wnd:ButtonChallenge"); leave(); } },
+		{ "", 700, []() { leave(); } },
+	};
+	static const Menu share[] = // a minute of a real skirmish, then the button for its log, see MatchLog.h
+	{
+		{ "", 11000, []() {} }, // until the main menu is there
+		{ "", 3500, []() { TheShell->push("Menus/SkirmishGameOptionsMenu.wnd"); } },
+		{ "match", 80000, []() { press("SkirmishGameOptionsMenu.wnd:ButtonStart"); leave(); } },
+		{ "score", 9000, []() { TheGameLogic->exitGame(); } },
+		{ "share", 2500, []() { press("ScoreScreen.wnd:ButtonBuddy"); leave(); } },
+		{ "shared", 1500, []() { press("MessageBox.wnd:ButtonOk"); leave(); } },
+		{ "main", 5000, []() { press("ScoreScreen.wnd:ButtonOk"); leave(); } },
+	};
 	const Menu* list = menus;
 	size_t count = ARRAY_SIZE(menus);
 	if (strcmp(map, "weak") == 0)
 	{
 		list = weak;
 		count = ARRAY_SIZE(weak);
+	}
+	else if (strcmp(map, "grades") == 0)
+	{
+		list = grades;
+		count = ARRAY_SIZE(grades);
+	}
+	else if (strcmp(map, "share") == 0)
+	{
+		list = share;
+		count = ARRAY_SIZE(share);
 	}
 	else if (strcmp(map, "defaults") == 0)
 	{

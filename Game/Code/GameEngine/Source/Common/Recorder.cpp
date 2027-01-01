@@ -24,6 +24,8 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "Common/LanResync.h"
+#include "Common/MatchLog.h"
 #include "Common/Recorder.h"
 #include "Common/SimulationFileProfile.h"
 #include "Common/file.h"
@@ -396,6 +398,10 @@ void RecorderClass::reset() {
 		m_file->close();
 		m_file = nullptr;
 	}
+	if (LanResync_isBusy())
+		MatchLog_mark("repaired"); // the recording ends here, the log goes on
+	else
+		MatchLog_end();
 	m_fileName.clear();
 
 	init();
@@ -407,6 +413,7 @@ void RecorderClass::reset() {
  */
 void RecorderClass::update() {
 	if (m_mode == RECORDERMODETYPE_RECORD || m_mode == RECORDERMODETYPE_NONE) {
+		MatchLog_update();
 		updateRecord();
 	} else if (isPlaybackMode()) {
 		updatePlayback();
@@ -514,6 +521,7 @@ void RecorderClass::updateRecord()
 				stopRecording();
 				needFlush = FALSE;
 			}
+			MatchLog_end(); // after a repair there is no recording any more, but still a log
 			m_fileName.clear();
 		} else {
 			if (m_file != nullptr) {
@@ -590,6 +598,7 @@ void RecorderClass::startRecording(GameDifficulty diff, GameMode originalGameMod
 	// Date and Time
 	SYSTEMTIME systemTime;
 	GetLocalTime( &systemTime );
+	const Int timeAt = m_file->position();
 	m_file->write(&systemTime, sizeof(systemTime));
 
 	// write out version info
@@ -656,6 +665,7 @@ void RecorderClass::startRecording(GameDifficulty diff, GameMode originalGameMod
 	DEBUG_LOG(("RecorderClass::startRecording - theSlotList = %s", theSlotList.str()));
 
 	// write slot list (starting spots, color, alliances, etc
+	MatchLog_begin(originalGameMode, filepath, timeAt, m_file->position(), theSlotList);
 	m_file->writeFormat("%s", theSlotList.str());
 	m_file->writeChar("\0");
 
@@ -732,6 +742,7 @@ void RecorderClass::stopRecording() {
 		// GeneralsX @feature fbraz3 04/10/2026 Upload replay to NGMP storage on game end
 		Definitive::Online::onReplayFinished(m_originalGameMode, getRecordingDir(), m_fileName, getReplayExtention());
 	}
+	MatchLog_end();
 	m_fileName.clear();
 }
 

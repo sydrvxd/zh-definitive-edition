@@ -21,7 +21,8 @@
 const char GitSHA1[] = GITINFO_SHA1;
 const char GitShortSHA1[] = GITINFO_SHORT_SHA1;
 const char GitCommitDate[] = GITINFO_COMMIT_DATE;
-const char GitCommitAuthorName[] = GITINFO_AUTHOR_NAME;
+// The program that goes to players does not carry the real name of whoever made the commit.
+const char GitCommitAuthorName[] = "";
 const char GitTag[] = GITINFO_TAG;
 time_t GitCommitTimeStamp = GITINFO_COMMIT_TSTAMP;
 bool GitUncommittedChanges = GITINFO_IS_DIRTY;

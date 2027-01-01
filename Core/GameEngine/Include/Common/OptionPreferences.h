@@ -71,6 +71,7 @@ public:
 	// GeneralsX @feature sam27697 20/12/2026 Peer addresses that receive LAN lobby traffic by unicast (issue #432).
 	AsciiString getLANDiscoveryPeers() const;
 	Bool getArchiveReplaysEnabled() const;
+	Bool getMatchLogEnabled() const; ///< see MatchLog.h, on when nothing else is chosen
 	Bool getAlternateMouseModeEnabled();
 	Bool getRightMouseScrollWithAlternateMouseEnabled() const;
 	// GeneralsX @feature fbraz3 20/11/2026 Option to enable/disable Command+Left-Click-Drag map panning on macOS

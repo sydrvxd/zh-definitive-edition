@@ -230,6 +230,9 @@ void GameSpyInfo::setGameOptions()
 				case SLOT_MAVERICK_AI:
 					playerName = "CX";
 					break;
+				case SLOT_MAVERICK_FAIR_AI:
+					playerName = "CF";
+					break;
 				}
 				req.gameOptsPlayerNames[i] = playerName.str(); // name is unused - we go off of the profileID
 				req.gameOptions.wins[req.gameOptions.numObservers+req.gameOptions.numPlayers] = 0;

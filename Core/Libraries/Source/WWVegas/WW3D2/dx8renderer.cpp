@@ -848,7 +848,7 @@ void DX8RigidFVFCategoryContainer::Render()
 static const MeshLevelsStruct * Get_Usable_Levels(MeshModelClass * mmc, bool sorting)
 {
 	const MeshLevelsStruct * levels = mmc->Levels.get();
-	if (levels == nullptr || sorting || mmc->Get_Gap_Filler() || (mmc->Get_Polygon_Count() + levels->Get_Triangle_Count()) * 3 * mmc->Get_Pass_Count() > 65535) {
+	if (levels == nullptr || sorting || mmc->Get_Gap_Filler()) {
 		return nullptr;
 	}
 	return levels;

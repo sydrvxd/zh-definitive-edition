@@ -3,18 +3,15 @@
 **EA has not endorsed and does not support this product.**
 
 A free, unofficial mod for Command & Conquer Generals Zero Hour: the engine rebuilt for 64-bit Windows and Direct3D 11,
-LAN matches that repair themselves, simulated debris, and room for new models.
+new models for buildings, vehicles and soldiers, LAN matches that repair themselves, and simulated debris.
 
-[Website with pictures and film](https://zhdefinitive.sydrv.de/en/) · [Deutsche Fassung dieser Datei](README.de.md)
+[Website with pictures and demo video](https://zh-definitive.de/en/) · [Download](https://github.com/sydrvxd/zh-definitive-edition/releases) · [Deutsche Fassung dieser Datei](README.de.md)
 
 ## What is in here
 
 The source code of the engine, its tests, its tools and its menu pictures. You need your own installed copy of Zero Hour to play.
 Of the original game, this repository holds only what EA published together with the source code, and a few effect definitions that
-GeneralsX already contains. The new models and textures of the mod are not in here.
-
-**The program does not start from this source alone.** It expects `Packs/AdvancedAI.pack`, the scripts of AdvancedAIMod by Lion, r42 and AEI.
-That mod belongs to its authors, so it is not included.
+GeneralsX already contains. The new models and textures of the mod are part of the download, not of this repository.
 
 This is work in progress. So far it has been tested on a single PC only. Two real computers, internet play and the campaign have not been tested yet.
 

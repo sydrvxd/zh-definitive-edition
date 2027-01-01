@@ -30,12 +30,14 @@
 
 #include "Common/GameMemory.h"
 #include "Common/Snapshot.h"
+#include <vector>
 #include "Definitive/AI/IAIStrategy.h"
 
 namespace Definitive
 {
 namespace AI
 {
+class HelpedAIStrategy;
 class MaverickAIStrategy;
 }
 }
@@ -163,8 +165,10 @@ public:
 
 	AIPlayer( Player *p );							///< constructor
 
+	friend class Definitive::AI::HelpedAIStrategy;
 	friend class Definitive::AI::MaverickAIStrategy;
 
+	Bool planItself() { return m_aiStrategy && m_aiStrategy->planItself(); } ///< Whether its strategy plays a skirmish without scripts
 	virtual Bool computeSuperweaponTarget(const SpecialPowerTemplate *power, Coord3D *pos, Int playerNdx, Real weaponRadius); ///< Calculates best pos for weapon given radius.
 
 public: // AIPlayer interface, may be overridden by AISkirmishPlayer.  jba.
@@ -202,7 +206,10 @@ public:
 	/// Difficulty level for this player.
 	GameDifficulty getAIDifficulty() const;
 	void setAIDifficulty(GameDifficulty difficulty) {m_difficulty = difficulty;}
-	Bool isMaverickAI() const { return m_aiStrategy != nullptr && m_aiStrategy->getType() == Definitive::AI::AIStrategyType::Maverick; }
+	Bool isMaverickAI() const { return m_aiStrategy != nullptr && (m_aiStrategy->getType() == Definitive::AI::AIStrategyType::Maverick || livesOnItsIncome()); }
+	Bool isGuest() const { return m_aiStrategy != nullptr && Definitive::AI::isGuest(m_aiStrategy->getType()); }
+	Bool isHelped() const { return m_aiStrategy != nullptr && m_aiStrategy->getType() == Definitive::AI::AIStrategyType::Helped; }
+	Bool livesOnItsIncome() const { return m_aiStrategy != nullptr && m_aiStrategy->livesOnItsIncome(); }
 	void setMaverickAI(Bool isMaverick) { setAIStrategy(isMaverick ? Definitive::AI::AIStrategyType::Maverick : Definitive::AI::AIStrategyType::Retail); }
 	Bool setAIStrategy(Definitive::AI::AIStrategyType type);
 	Definitive::AI::IAIStrategy *getAIStrategy() const { return m_aiStrategy; }
@@ -220,6 +227,8 @@ public:
 
 	/// Have the team guard a supply center.
 	void guardSupplyCenter( Team *team, Int minSupplies );
+
+	std::vector<const Team *> getAssemblingTeams() const; ///< teams that are not complete or have not set out yet
 
 	void setTeamDelaySeconds(Int delay) {m_teamSeconds = delay;}
 

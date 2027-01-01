@@ -15,7 +15,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// Troops that Maverick orders on its own, next to the teams of the mod: money that lies around becomes the unit that does best against what the enemy was seen with.
+// Troops that Maverick orders on its own, next to the teams of the scripts if there are any: money that lies around becomes the unit that does best against what the enemy was seen with.
 #pragma once
 
 #include <vector>
@@ -32,11 +32,11 @@ namespace Definitive
 namespace AI
 {
 
-// Lets factories without an order build what does best against the enemies that were seen, as soon as there is more money than the mod needs
+// Lets factories without an order build what does best against the enemies that were seen, as soon as there is more money than the others need
 class MaverickProduction
 {
 public:
-	void update( Player &player );
+	void update( Player &player, Int keep, Int from, Bool ownBase ); // so much money is not for the troops
 	void xfer( Xfer *xfer );
 
 private:
@@ -45,9 +45,14 @@ private:
 	void look( const Player &player, UnsignedInt now );
 	Real value( const ThingTemplate &kind, const Player &player ) const;
 
+
 	std::vector<Seen> m_seen; // enemies of the last minutes
 	UnsignedInt m_nextLook = 0, m_next = 0;
 };
+
+// Damage that one load of the weapons of a unit does to another kind, and its damage per second with the distance from which it does it
+Real loadOfWeapons( const ThingTemplate &from, const ThingTemplate &to );
+Real damagePerSecond( const ThingTemplate &from, const ThingTemplate &to, Real &range );
 
 } // namespace AI
 } // namespace Definitive

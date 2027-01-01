@@ -20,7 +20,6 @@
 #include "Lib/BaseType.h"
 #include "Common/GameType.h"
 
-class AIPlayer;
 class Player;
 class Xfer;
 
@@ -33,7 +32,7 @@ namespace AI
 class MaverickCapture
 {
 public:
-	void update( AIPlayer &ai, Player &player, const Coord3D &home );
+	void update( Player &player, const Coord3D &home, Bool ownBase );
 	void xfer( Xfer *xfer );
 	ObjectID getSoldier() const { return m_soldier; }
 

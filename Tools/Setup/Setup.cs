@@ -14,6 +14,7 @@
 //                /DATA=folder       other place of the saved games, for tests; must have the name of the game
 // Both           /LOG=file  /LANG=de|en
 // Exit codes: see Exit.
+// The large packs lie in data files next to the setup (class Data). It only needs those with packs that are not installed yet.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -30,6 +31,7 @@ using System.Security.Principal;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
@@ -45,6 +47,7 @@ static class Exit {
 	public const int NotInstalled = 8;
 	public const int Cancelled = 9;       // window closed without doing anything
 	public const int Windows = 10;        // needs Windows 10 or later with 64 bit
+	public const int DataMissing = 11;    // a data file is not next to the setup; nothing was changed
 }
 
 class SetupError : Exception {
@@ -123,6 +126,8 @@ static class Program {
 		}
 	}
 
+	public static string Megabytes(long size) { return size < 10L << 30 && size < 2000L << 20 ? (size >> 20) + " MB" : (size / 1e9).ToString("0.0", CultureInfo.GetCultureInfo(T("de", "en"))) + " GB"; }
+
 	static int RunWindow(Options o) {
 		Application.EnableVisualStyles();
 		Application.SetCompatibleTextRenderingDefault(false);
@@ -148,8 +153,8 @@ static class Program {
 
 // ---------------------------------------------------------------------------------------------------------------- list of files
 
-// One file of the installation. Kind: G belongs to the game and counts for the version number, P pictures made from the original
-// game (private setup only), R Visual C++ runtime by Microsoft, V text with the version number for the game, U uninstaller.
+// One file of the installation. Kind: G belongs to the game and counts for the version number, P pack with models or pictures (in the data
+// files next to the setup, only for the picture), R Visual C++ runtime by Microsoft, V text with the version number for the game, U uninstaller.
 class Item {
 	public char Kind;
 	public long Size;
@@ -159,7 +164,6 @@ class Item {
 // The files of a version. The setup carries this list, the installed game has it as Setup\Files.txt.
 class FileList {
 	public string Version = "", Number = "", Runtime = "0";
-	public bool Private;
 	public List<Item> Items = new List<Item>();
 
 	public string Name { get { return Version + "-" + Number; } }
@@ -172,7 +176,6 @@ class FileList {
 				if (p.Length == 2 && p[0] == "version") list.Version = p[1];
 				else if (p.Length == 2 && p[0] == "number") list.Number = p[1];
 				else if (p.Length == 2 && p[0] == "runtime") list.Runtime = p[1];
-				else if (p.Length == 2 && p[0] == "private") list.Private = p[1] == "1";
 				else if (p.Length == 4 && p[0].Length == 1 && p[2].Length == 64) {
 					// Files are written and deleted by this list, so it must not lead out of the folder of the game.
 					if (p[3].Contains("..") || p[3].Contains(":") || p[3].StartsWith("\\") || p[3].StartsWith("/")) throw new InvalidDataException("Files.txt: " + line);
@@ -189,13 +192,13 @@ class FileList {
 	}
 
 	public void Write(string file) {
-		var t = new StringBuilder(Program.Name + "\r\nversion " + Version + "\r\nnumber " + Number + "\r\nruntime " + Runtime + "\r\nprivate " + (Private ? "1" : "0") + "\r\n");
+		var t = new StringBuilder(Program.Name + "\r\nversion " + Version + "\r\nnumber " + Number + "\r\nruntime " + Runtime + "\r\n");
 		foreach (Item i in Items) t.Append(i.Kind + " " + i.Size.ToString(CultureInfo.InvariantCulture) + " " + i.Hash + " " + i.Path + "\r\n");
 		File.WriteAllText(file, t.ToString(), new UTF8Encoding(false));
 	}
 
 	// The number that all players compare: six digits from the SHA-256 of all files that belong to the game. setup.ps1 has the same
-	// rule. Pictures do not count, a private setup has the same number as the one for friends made from the same files.
+	// rule. Packs with models and pictures do not count, they change nothing in a match.
 	public static string NumberOf(List<Item> items) {
 		var lines = new List<string>();
 		foreach (Item i in items) if (i.Kind == 'G') lines.Add(i.Path + " " + i.Hash + "\n");
@@ -559,16 +562,26 @@ static class Game {
 		return true;
 	}
 
+	static bool IsInstalled(Item item, string file, Action<long> read) {
+		if (!File.Exists(file) || new FileInfo(file).Length != item.Size) return false;
+		try { using (Stream s = File.OpenRead(file)) return Hash(s, read) == item.Hash; } catch (IOException) { return false; }
+	}
+
 	static void Extract(Item item, string target, Action<long> read) {
 		string hash = "";
 		Directory.CreateDirectory(Path.GetDirectoryName(target));
-		using (Stream packed = Assembly.GetExecutingAssembly().GetManifestResourceStream(item.Path)) using (var zip = new GZipStream(packed, CompressionMode.Decompress)) using (FileStream f = File.Create(target)) using (var sha = new SHA256Cng()) {
-			var buffer = new byte[1 << 20];
-			try { for (int n; (n = zip.Read(buffer, 0, buffer.Length)) > 0; ) { f.Write(buffer, 0, n); sha.TransformBlock(buffer, 0, n, null, 0); read(n); } }
-			catch (InvalidDataException) { } // the hash is wrong then
-			sha.TransformFinalBlock(buffer, 0, 0); hash = Hex(sha.Hash);
+		using (FileStream f = File.Create(target)) using (var sha = new SHA256Cng()) {
+			Action<byte[], int> write = delegate(byte[] data, int n) { f.Write(data, 0, n); sha.TransformBlock(data, 0, n, null, 0); read(n); };
+			try {
+				if (Data.Has(item.Path)) Data.Extract(item.Path, write);
+				else using (Stream packed = Assembly.GetExecutingAssembly().GetManifestResourceStream(item.Path)) using (var zip = new GZipStream(packed, CompressionMode.Decompress)) {
+					var buffer = new byte[1 << 20];
+					for (int n; (n = zip.Read(buffer, 0, buffer.Length)) > 0; ) write(buffer, n);
+				}
+			} catch (InvalidDataException) { } // the hash is wrong then
+			sha.TransformFinalBlock(new byte[0], 0, 0); hash = Hex(sha.Hash);
 		}
-		if (hash != item.Hash) throw new SetupError(Exit.Damaged, Program.T("Die Setup-Datei ist beschädigt. Bitte neu kopieren oder laden.", "The setup file is damaged. Please copy or load it again."));
+		if (hash != item.Hash) throw new SetupError(Exit.Damaged, Program.T("Das Setup ist beschädigt. Bitte neu kopieren oder herunterladen: ", "The setup is damaged. Please copy or download it again: ") + (Data.Has(item.Path) ? string.Join(", ", Data.FilesOf(new[] { item })) : Path.GetFileName(Application.ExecutablePath)));
 	}
 
 	public static CheckResult Install(Options o, Original original, string dir, Progress progress) {
@@ -582,18 +595,26 @@ static class Game {
 		CheckNotRunning(dir);
 
 		FileList before = FileList.Installed(dir); bool runtime = o.Runtime || !WindowsHasRuntime();
-		var list = new FileList { Version = Payload.Version, Number = Payload.Number, Runtime = Payload.Runtime, Private = Payload.Private }; long total = 0, done = 0;
-		foreach (Item i in Payload.Items) if (i.Kind != 'R' || runtime) { list.Items.Add(i); total += i.Size; }
-		Program.Log("installing " + list.Name + (list.Private ? " (private)" : "") + " to " + dir + (before != null ? ", replaces " + before.Name : "") + ", original game " + original.Dir + " and " + original.Base + (runtime ? ", with" : ", without") + " Visual C++ runtime");
-		try { if (new DriveInfo(Path.GetPathRoot(dir)).AvailableFreeSpace < total + (50 << 20)) throw new SetupError(Exit.Folder, Program.T("Auf dem Laufwerk ist nicht genug Platz. Nötig: ", "Not enough space on the drive. Needed: ") + ((total >> 20) + 50) + " MB"); } catch (ArgumentException) { } // network folder
+		var list = new FileList { Version = Payload.Version, Number = Payload.Number, Runtime = Payload.Runtime }; long size = 0, total = 0, done = 0, packs = 0;
+		foreach (Item i in Payload.Items) if (i.Kind != 'R' || runtime) { list.Items.Add(i); size += i.Size; if (i.Kind == 'P') packs += i.Size; }
+		Program.Log("installing " + list.Name + " to " + dir + (before != null ? ", replaces " + before.Name : "") + ", original game " + original.Dir + " and " + original.Base + (runtime ? ", with" : ", without") + " Visual C++ runtime");
+		// Packs that are already there and correct stay as they are. An update takes only the time and the data files of what has changed.
+		var wanted = new List<Item>();
+		Action<long> compared = delegate(long n) { done += n; if (progress != null) progress(Program.T("Vorhandene Dateien werden verglichen …", "Comparing the present files …"), (int)Math.Min(100, done * 100 / packs)); };
+		foreach (Item i in list.Items) if (i.Kind != 'P' || !IsInstalled(i, Path.Combine(dir, i.Path), compared)) { wanted.Add(i); total += i.Size; }
+		done = 0;
+		Program.Log("installing " + wanted.Count + " of " + list.Items.Count + " files, " + (total >> 20) + " MB");
+		List<string> gone = Data.Missing(wanted);
+		if (gone.Count > 0) throw new SetupError(Exit.DataMissing, Data.Explain(gone));
+		try { if (new DriveInfo(Path.GetPathRoot(dir)).AvailableFreeSpace < total + (50 << 20)) throw new SetupError(Exit.Folder, Program.T("Auf dem Laufwerk ist nicht genug Platz. Nötig: ", "Not enough space on the drive. Needed: ") + Program.Megabytes(total + (50 << 20))); } catch (ArgumentException) { } // network folder
 
 		// First everything is unpacked next to the present files. Only when all is there and correct, the files are exchanged. If that
 		// fails, the old ones are put back. So there is never a mixture of two versions.
-		var names = new List<string>(); foreach (Item i in list.Items) names.Add(i.Path);
+		var names = new List<string>(); foreach (Item i in wanted) names.Add(i.Path);
 		var exchanged = new List<string>();
 		try {
 			Action<long> read = delegate(long n) { done += n; if (progress != null) progress(Program.T("Dateien werden kopiert …", "Copying files …"), (int)Math.Min(100, done * 100 / total)); };
-			foreach (Item i in list.Items) Extract(i, Path.Combine(dir, i.Path) + ".new", read);
+			foreach (Item i in wanted) Extract(i, Path.Combine(dir, i.Path) + ".new", read);
 			foreach (string n in names) if (InUse(Path.Combine(dir, n))) throw new SetupError(Exit.Running, Program.T("Diese Datei wird gerade benutzt: ", "This file is in use: ") + n);
 			foreach (string n in names) {
 				string f = Path.Combine(dir, n);
@@ -611,8 +632,8 @@ static class Game {
 		}
 		foreach (string f in exchanged) Delete(f + ".old");
 		if (before != null) foreach (Item i in before.Items) {
-			if (names.Contains(i.Path) || !File.Exists(Path.Combine(dir, i.Path))) continue;
-			if (i.Kind == 'P') list.Items.Add(i); // the pictures of a private setup stay when a setup without them follows
+			if (list.Items.Exists(delegate(Item x) { return string.Equals(x.Path, i.Path, StringComparison.OrdinalIgnoreCase); }) || !File.Exists(Path.Combine(dir, i.Path))) continue;
+			if (i.Kind == 'P' && packs == 0) list.Items.Add(i); // they stay when a setup with the program only follows
 			else { Program.Log("no longer needed: " + i.Path); Delete(Path.Combine(dir, i.Path)); }
 		}
 		File.WriteAllBytes(Path.Combine(dir, Program.Ini), GameEncoding.GetBytes("[Paths]\r\nAssetPath=" + gamePath + "\r\nGeneralsAssetPath=" + basePath + "\r\n"));
@@ -625,7 +646,7 @@ static class Game {
 			key.SetValue("DisplayName", Program.Name); key.SetValue("DisplayVersion", list.Name); key.SetValue("DisplayIcon", exe);
 			key.SetValue("Publisher", Program.T("Inoffiziell, nicht von EA", "Unofficial, not made by EA"));
 			key.SetValue("InstallLocation", dir); key.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture));
-			key.SetValue("EstimatedSize", (int)(total >> 10)); key.SetValue("NoRepair", 1);
+			key.SetValue("EstimatedSize", (int)(size >> 10)); key.SetValue("NoRepair", 1);
 			key.SetValue("UninstallString", un); key.SetValue("QuietUninstallString", un + " /S"); key.SetValue("ModifyPath", un + " /CHECK");
 		}
 		CheckResult result = Check(dir, progress);
@@ -641,6 +662,88 @@ static class Game {
 	}
 #endif
 }
+
+#if !UNINSTALLER
+// ---------------------------------------------------------------------------------------------------------------- data files
+
+// Windows does not start programs of more than 4 GB, so the large packs lie in files next to the setup. setup.ps1 makes them with Pack.cs:
+// blocks of 64 MB, packed with LZMS, which is part of Windows. The list of the blocks is in the setup, so old and new files cannot be mixed.
+static class Data {
+	class Block { public int Part, Packed, Raw; public long Offset; }
+
+	static readonly List<KeyValuePair<string, long>> parts = new List<KeyValuePair<string, long>>();
+	static readonly Dictionary<string, List<Block>> files = new Dictionary<string, List<Block>>();
+
+	static Data() {
+		using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Data.txt")) using (var reader = new StreamReader(s, Encoding.UTF8)) {
+			List<Block> blocks = null;
+			for (string line; (line = reader.ReadLine()) != null; ) {
+				string[] p = line.Split(new[] { ' ' }, line.StartsWith("part ") ? 3 : line.StartsWith("file ") ? 2 : 5);
+				if (p[0] == "part") parts.Add(new KeyValuePair<string, long>(p[2], long.Parse(p[1], CultureInfo.InvariantCulture)));
+				else if (p[0] == "file") files.Add(p[1], blocks = new List<Block>());
+				else if (p[0] == "block") blocks.Add(new Block { Part = int.Parse(p[1], CultureInfo.InvariantCulture), Offset = long.Parse(p[2], CultureInfo.InvariantCulture), Packed = int.Parse(p[3], CultureInfo.InvariantCulture), Raw = int.Parse(p[4], CultureInfo.InvariantCulture) });
+			}
+		}
+	}
+
+	public static bool Has(string path) { return files.ContainsKey(path); }
+
+	static string PathOf(int part) { return Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), parts[part].Key); }
+
+	// The data files with these files of the game
+	public static List<string> FilesOf(IEnumerable<Item> items) {
+		var names = new List<string>();
+		foreach (Item i in items) if (Has(i.Path)) foreach (Block b in files[i.Path]) if (!names.Contains(parts[b.Part].Key)) names.Add(parts[b.Part].Key);
+		return names;
+	}
+
+	// Those of them that are not next to the setup or not complete
+	public static List<string> Missing(IEnumerable<Item> items) {
+		return FilesOf(items).FindAll(delegate(string name) {
+			int part = parts.FindIndex(delegate(KeyValuePair<string, long> p) { return p.Key == name; }); var file = new FileInfo(PathOf(part));
+			return !file.Exists || file.Length != parts[part].Value;
+		});
+	}
+
+	public static string ShortNames(List<string> names) { return Program.T("Teil\u00A0", "part\u00A0") + string.Join(", ", names.ConvertAll(delegate(string n) { return n.Substring(n.LastIndexOf('-') + 1).Replace(".bin", ""); })); }
+
+	public static string Explain(List<string> missing) {
+		return Program.T("Diese Dateien gehören in denselben Ordner wie das Setup. Sie fehlen oder sind nicht vollständig heruntergeladen:\r\n", "These files belong into the same folder as the setup. They are missing or not completely downloaded:\r\n") + string.Join("\r\n", missing);
+	}
+
+	[DllImport("cabinet.dll", SetLastError = true)] static extern bool CreateDecompressor(uint algorithm, IntPtr allocation, out IntPtr handle);
+	[DllImport("cabinet.dll", SetLastError = true)] static extern bool Decompress(IntPtr handle, byte[] packed, IntPtr packedSize, byte[] raw, IntPtr rawSize, out IntPtr size);
+	[DllImport("cabinet.dll")] static extern bool CloseDecompressor(IntPtr handle);
+
+	static byte[] Unpack(Block b) {
+		var packed = new byte[b.Packed]; var raw = new byte[b.Raw];
+		using (var f = new FileStream(PathOf(b.Part), FileMode.Open, FileAccess.Read, FileShare.Read)) {
+			f.Position = b.Offset;
+			for (int at = 0, n; at < packed.Length; at += n) if ((n = f.Read(packed, at, packed.Length - at)) == 0) throw new InvalidDataException();
+		}
+		IntPtr handle, size;
+		if (!CreateDecompressor(5, IntPtr.Zero, out handle)) throw new Win32Exception();
+		try { if (!Decompress(handle, packed, (IntPtr)packed.Length, raw, (IntPtr)raw.Length, out size) || (long)size != raw.Length) throw new InvalidDataException(); }
+		finally { CloseDecompressor(handle); }
+		return raw;
+	}
+
+	// Several blocks are unpacked at the same time and written in their order
+	public static void Extract(string path, Action<byte[], int> write) {
+		var waiting = new Queue<Task<byte[]>>(); int threads = Math.Max(1, Math.Min(4, Environment.ProcessorCount - 1));
+		try {
+			foreach (Block b in files[path]) {
+				Block block = b;
+				if (waiting.Count == threads) { byte[] raw = waiting.Dequeue().GetAwaiter().GetResult(); write(raw, raw.Length); }
+				waiting.Enqueue(Task.Run(delegate { return Unpack(block); }));
+			}
+			while (waiting.Count > 0) { byte[] raw = waiting.Dequeue().GetAwaiter().GetResult(); write(raw, raw.Length); }
+		} finally {
+			foreach (Task<byte[]> t in waiting) try { t.Wait(); } catch (AggregateException) { } // after an error none of them may still read
+		}
+	}
+}
+#endif
 
 // ---------------------------------------------------------------------------------------------------------------- firewall
 
@@ -875,12 +978,13 @@ class SetupWindow : Form {
 	void FirstPage() {
 		if (original == null) original = options.Game != null ? Original.At(options.Game) : Original.Find();
 		if (dir == null) dir = Game.TargetDir(options.Dir);
-		note.Text = "Version " + Game.Payload.Name + (Game.Payload.Private ? T("  ·  privat", "  ·  private") : "");
+		note.Text = "Version " + Game.Payload.Name;
 		List<string> missing = original == null ? null : original.Missing(); string problem = Game.FolderProblem(dir, original);
+		if (problem == null && FileList.Installed(dir) == null && Data.Missing(Game.Payload.Items).Count > 0) problem = T("Im Ordner des Setups fehlen Dateien oder sie sind nicht vollständig heruntergeladen: ", "Files are missing in the folder of the setup or not completely downloaded: ") + Data.ShortNames(Data.Missing(Game.Payload.Items));
 		NewPage(T("Installieren", "Install"), Install, T("Abbrechen", "Cancel"), Close);
 		main.Enabled = missing != null && missing.Count == 0 && problem == null;
 		Title(T("ZH Definitive Edition installieren", "Install ZH Definitive Edition"));
-		Write(T("Zero Hour mit 64 Bit für Partien im LAN mit Freunden. Alle Mitspieler installieren dieselbe Setup-Datei.", "Zero Hour with 64 bit for games with friends in the local network. All players install the same setup file."), 52, 22);
+		Write(T("Zero Hour mit neuen Modellen, 64 Bit und stabilen Partien im LAN. Alle Mitspieler installieren dieselbe Version.", "Zero Hour with new models, 64 bit and stable games in the local network. All players install the same version."), 52, 22);
 
 		Heading(T("Originalspiel", "Original game"), 88);
 		string found = original != null ? original.Dir : T("nicht gefunden", "not found");
@@ -907,7 +1011,7 @@ class SetupWindow : Form {
 		FileList before = problem != null ? null : FileList.Installed(dir); long size = 0; foreach (Item i in Game.Payload.Items) size += i.Size;
 		if (problem != null) Status(problem, 219, true);
 		else if (before != null) Status(T("Ersetzt die Version ", "Replaces version ") + before.Name + T(". Spielstände bleiben erhalten.", ". Saved games are kept."), 219, false);
-		else Status((size >> 20) + T(" MB, ohne Administratorrechte.", " MB, no administrator rights needed."), 219, false);
+		else Status(Program.Megabytes(size) + T(", ohne Administratorrechte.", ", no administrator rights needed."), 219, false);
 
 		var link = Put(new CheckBox { Text = T("Verknüpfung auf dem Desktop", "Shortcut on the desktop"), Checked = desktop }, Left0, 260, Wide, 24); link.CheckedChanged += delegate { desktop = link.Checked; };
 		Write(Unofficial + NeedsOriginal, 293, 22).ForeColor = Quiet;

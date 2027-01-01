@@ -2,8 +2,8 @@
 # Tests/Lan/regression.ps1 and a LAN match with a repair. Takes one to two minutes besides building. What passed is noted in .git/checked, the hook
 # Tests/Hooks/reference-transaction moves main to such a commit only.
 #   -Install   puts the hook into its place, needed once after cloning. It holds for all worktrees.
-#   -Packs     folder with AdvancedAI.pack    -GamePath  folder of the original game    -Net 240  first of the numbers for the addresses 127.0.N.x, 230 is used as well
-param([switch]$Install, [string]$Packs = 'F:\ZH-LAN-Build\ih\packs_regel', [string]$GamePath = 'F:\ZH-LAN-Build\test\E', [int]$Net = 240)
+#   -Packs     folder with Effects.pack and, if the matches need them, others    -GamePath  folder of the original game    -Net 240  first of the numbers for the addresses 127.0.N.x, 230 is used as well
+param([switch]$Install, [string]$Packs = 'F:\ZH-LAN-Build\ih\packs_eigen', [string]$GamePath = 'F:\ZH-LAN-Build\test\E', [int]$Net = 240)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot; $out = "$root\build\check"; $watch = [Diagnostics.Stopwatch]::StartNew()
 $common = git -C $root rev-parse --path-format=absolute --git-common-dir

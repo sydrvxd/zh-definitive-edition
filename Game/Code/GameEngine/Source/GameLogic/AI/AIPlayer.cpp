@@ -110,7 +110,7 @@ m_aiStrategy(nullptr)
 	m_baseCenter.zero();
 	m_baseCenterSet = false;
 	m_difficulty = TheScriptEngine->getGlobalDifficulty();
-	m_teamSeconds = TheAI->getAiData()->m_teamSeconds;
+	m_teamSeconds = TheAI->getAiData(m_player)->m_teamSeconds;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -230,7 +230,7 @@ void AIPlayer::checkForSupplyCenter( BuildListInfo *info, Object *bldg )
 	{
 		info->setSupplyBuilding(true);
 		Int desiredGatherers = 0;
-		const AISideInfo *resInfo = TheAI->getAiData()->m_sideInfo;
+		const AISideInfo *resInfo = TheAI->getAiData(m_player)->m_sideInfo;
 		while (resInfo) {
 			if (resInfo->m_side == m_player->getSide()) {
 				GameDifficulty difficulty = m_difficulty;
@@ -811,7 +811,7 @@ void AIPlayer::processBaseBuilding()
 			if (info->getObjectID()==INVALID_ID && info->getObjectTimestamp()>0) {
 				// this object was built at some time, and got destroyed at or near objectTimestamp.
 				// Wait a few seconds before initiating a rebuild.
-				if (info->getObjectTimestamp()+TheAI->getAiData()->m_rebuildDelaySeconds*LOGICFRAMES_PER_SECOND > TheGameLogic->getFrame()) {
+				if (info->getObjectTimestamp()+TheAI->getAiData(m_player)->m_rebuildDelaySeconds*LOGICFRAMES_PER_SECOND > TheGameLogic->getFrame()) {
 					continue;
 				}	else {
 					DEBUG_LOG(("Enabling rebuild for %s", info->getTemplateName().str()));
@@ -837,11 +837,11 @@ void AIPlayer::processBaseBuilding()
 						info->decrementNumRebuilds();
 
 						m_readyToBuildStructure = false;
-						m_structureTimer = TheAI->getAiData()->m_structureSeconds*static_cast<float>(LOGICFRAMES_PER_SECOND);
-						if (m_player->getMoney()->countMoney() < TheAI->getAiData()->m_resourcesPoor) {
-							m_structureTimer = m_structureTimer/TheAI->getAiData()->m_structuresPoorMod;
-						}	else if (m_player->getMoney()->countMoney() > TheAI->getAiData()->m_resourcesWealthy) {
-							m_structureTimer = m_structureTimer/TheAI->getAiData()->m_structuresWealthyMod;
+						m_structureTimer = TheAI->getAiData(m_player)->m_structureSeconds*static_cast<float>(LOGICFRAMES_PER_SECOND);
+						if (m_player->getMoney()->countMoney() < TheAI->getAiData(m_player)->m_resourcesPoor) {
+							m_structureTimer = m_structureTimer/TheAI->getAiData(m_player)->m_structuresPoorMod;
+						}	else if (m_player->getMoney()->countMoney() > TheAI->getAiData(m_player)->m_resourcesWealthy) {
+							m_structureTimer = m_structureTimer/TheAI->getAiData(m_player)->m_structuresWealthyMod;
 						}
 						m_frameLastBuildingBuilt = TheGameLogic->getFrame();
 						// only build one building per delay loop
@@ -873,11 +873,11 @@ void AIPlayer::processBaseBuilding()
 								info->decrementNumRebuilds();
 
 								m_readyToBuildStructure = false;
-								m_structureTimer = TheAI->getAiData()->m_structureSeconds*LOGICFRAMES_PER_SECOND;
-								if (m_player->getMoney()->countMoney() < TheAI->getAiData()->m_resourcesPoor) {
-									m_structureTimer = m_structureTimer/TheAI->getAiData()->m_structuresPoorMod;
-								}	else if (m_player->getMoney()->countMoney() > TheAI->getAiData()->m_resourcesWealthy) {
-									m_structureTimer = m_structureTimer/TheAI->getAiData()->m_structuresWealthyMod;
+								m_structureTimer = TheAI->getAiData(m_player)->m_structureSeconds*LOGICFRAMES_PER_SECOND;
+								if (m_player->getMoney()->countMoney() < TheAI->getAiData(m_player)->m_resourcesPoor) {
+									m_structureTimer = m_structureTimer/TheAI->getAiData(m_player)->m_structuresPoorMod;
+								}	else if (m_player->getMoney()->countMoney() > TheAI->getAiData(m_player)->m_resourcesWealthy) {
+									m_structureTimer = m_structureTimer/TheAI->getAiData(m_player)->m_structuresWealthyMod;
 								}
 								m_frameLastBuildingBuilt = TheGameLogic->getFrame();
 								// only build one building per delay loop
@@ -1050,7 +1050,7 @@ Bool AIPlayer::isLocationSafe(const Coord3D *pos, const ThingTemplate *tthing )
 	if (tthing == nullptr) return 0;
 
 	// See if we have enemies.
-	Real radius = TheAI->getAiData()->m_supplyCenterSafeRadius;
+	Real radius = TheAI->getAiData(m_player)->m_supplyCenterSafeRadius;
 	radius += tthing->getTemplateGeometryInfo().getBoundingCircleRadius();
 
 	// only consider enemies.
@@ -1321,7 +1321,7 @@ Bool AIPlayer::computeSuperweaponTarget(const SpecialPowerTemplate *power, Coord
 
 	if (m_aiStrategy)
 	{
-		if (m_aiStrategy->refineSuperweaponMilitaryTarget(*this, playerNdx, weaponRadius, targetMilitaryUnits, cash, bestPos))
+		if (m_aiStrategy->refineSuperweaponMilitaryTarget(*this, *power, playerNdx, weaponRadius, targetMilitaryUnits, cash, bestPos))
 			success = true;
 	}
 
@@ -1569,7 +1569,7 @@ Bool AIPlayer::isPossibleToBuildTeam( TeamPrototype *proto, Bool requireIdleFact
 			cost += thingCost * ((unitInfo[i].maxUnits+unitInfo[i].minUnits)/2.0f);
 		}
 	}
-	cost *= TheAI->getAiData()->m_teamResourcesToBuild;
+	cost *= TheAI->getAiData(m_player)->m_teamResourcesToBuild;
 	if (m_player->getMoney()->countMoney() < cost)	{
 		notEnoughMoney = true;
 		return false; // too expensive
@@ -1747,7 +1747,7 @@ Bool AIPlayer::selectTeamToReinforce( Int minPriority )
 		{
 			origin = *curTeam->getFirstItemIn_TeamMemberList()->getPosition();
 		}
-		Object *unit = curTeam->tryToRecruit(curThing, &origin, TheAI->getAiData()->m_maxRecruitDistance);
+		Object *unit = curTeam->tryToRecruit(curThing, &origin, TheAI->getAiData(m_player)->m_maxRecruitDistance);
 		if (unit)
 		{
 			order->m_numCompleted = 1;
@@ -1858,10 +1858,10 @@ Bool AIPlayer::selectTeamToBuild()
 		buildSpecificAITeam(teamProto, false);
 		m_readyToBuildTeam = false;
 		m_teamTimer = m_teamSeconds*LOGICFRAMES_PER_SECOND;
-		if (m_player->getMoney()->countMoney() < TheAI->getAiData()->m_resourcesPoor) {
-			m_teamTimer = m_teamTimer/TheAI->getAiData()->m_teamPoorMod;
-		}	else if (m_player->getMoney()->countMoney() > TheAI->getAiData()->m_resourcesWealthy) {
-			m_teamTimer = m_teamTimer/TheAI->getAiData()->m_teamWealthyMod;
+		if (m_player->getMoney()->countMoney() < TheAI->getAiData(m_player)->m_resourcesPoor) {
+			m_teamTimer = m_teamTimer/TheAI->getAiData(m_player)->m_teamPoorMod;
+		}	else if (m_player->getMoney()->countMoney() > TheAI->getAiData(m_player)->m_resourcesWealthy) {
+			m_teamTimer = m_teamTimer/TheAI->getAiData(m_player)->m_teamWealthyMod;
 		}
 		return true;
 	}
@@ -2823,7 +2823,7 @@ void AIPlayer::queueUnits()
 			}
 			while (order->isWaitingToBuild()) {
 
-				Object *unit = team->m_team->tryToRecruit(order->m_thing, &home, TheAI->getAiData()->m_maxRecruitDistance);
+				Object *unit = team->m_team->tryToRecruit(order->m_thing, &home, TheAI->getAiData(m_player)->m_maxRecruitDistance);
 				if (unit)
 				{
 					order->m_numCompleted++;
@@ -3133,7 +3133,7 @@ void AIPlayer::doUpgradesAndSkills()
 	if (!checkScience) {
 		return;
 	}
-	const AISideInfo *sideInfo = TheAI->getAiData()->m_sideInfo;
+	const AISideInfo *sideInfo = TheAI->getAiData(m_player)->m_sideInfo;
 	while (sideInfo) {
 		if (sideInfo->m_side == m_player->getSide()) {
 			break;
@@ -3197,6 +3197,17 @@ void AIPlayer::doUpgradesAndSkills()
 }
 
 //----------------------------------------------------------------------------------------------------------
+std::vector<const Team *> AIPlayer::getAssemblingTeams() const
+{
+	std::vector<const Team *> teams;
+	for( DLINK_ITERATOR<TeamInQueue> it = iterate_TeamBuildQueue(); !it.done(); it.advance() )
+		teams.push_back( it.cur()->m_team );
+	for( DLINK_ITERATOR<TeamInQueue> it = iterate_TeamReadyQueue(); !it.done(); it.advance() )
+		teams.push_back( it.cur()->m_team );
+	return teams;
+}
+
+//----------------------------------------------------------------------------------------------------------
 /**
  * Perform computer-controlled player AI
  */
@@ -3205,6 +3216,13 @@ void AIPlayer::update()
 {
 	//USE_PERF_TIMER(AIPlayer_update)
 
+	if (m_aiStrategy && m_aiStrategy->plansItself())
+	{
+		updateBridgeRepair();
+		SpreadFrame::Step step("strategy");
+		m_aiStrategy->onUpdate(*this);
+		return;
+	}
 	{
 		SpreadFrame::Step step("base building");
 		doBaseBuilding();		// See if it's time to build another building.
@@ -3512,6 +3530,8 @@ void AIPlayer::crc( Xfer *xfer )
 	* 4: Persist versioned modular AIStrategyType ID.
 	* 5: Persist Maverick General's Challenge offensive grace deadline.
 	* 6: Maverick leads its army itself, its old tactics are gone; without a strategy nothing is stored.
+	* 7: Maverick builds its base itself.
+	* 8: Maverick leads helicopters.
 	* 1: Reset back to 1 with major save file changes.
 */
 // ------------------------------------------------------------------------------------------------
@@ -3519,7 +3539,7 @@ void AIPlayer::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 6;
+	XferVersion currentVersion = 8;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 

@@ -789,7 +789,7 @@ void BIGFileSystem::init() {
 		path.format("%s/Packs/%s", exeDirectory.str(), name);
 		return loadOneArchiveFile(path, TRUE);
 	};
-	if (!loadPack("Core.pack") || !loadPack("AdvancedAI.pack"))
+	if (!loadPack("Core.pack"))
 	{
 		const char* text = "A file in the folder Packs is missing or damaged. Please install the game again.\n\nEine Datei im Ordner Packs fehlt oder ist defekt. Bitte das Spiel neu installieren.";
 		fprintf(stderr, "%s\n", text);
@@ -799,6 +799,9 @@ void BIGFileSystem::init() {
 #endif
 		exit(1);
 	}
+	// Only for measurements: rules and scripts of other computer players to play against. They do not belong to this game.
+	if (const char* opponent = getenv("DEFINITIVE_OPPONENT_PACK"); opponent && opponent[0] != 0)
+		loadOneArchiveFile(opponent, TRUE);
 	// Optional: pictures in a higher resolution, made on this computer, and the new models. Whoever wants to join a match needs the same models.
 	std::vector<std::string> loaded;
 	for (const char* name : { "Textures.pack", "Effects.pack", "Buildings.pack", "BuildingsUSA.pack", "BuildingsChina.pack", "BuildingsNeutral.pack", "MapObjects.pack", "Landscape.pack", "Pictures.pack", "MyPictures.pack", "Vehicles.pack", "Figures.pack" })

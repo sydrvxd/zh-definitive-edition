@@ -20,7 +20,7 @@ NEU GEGENÜBER 0.2.1
       Krankenhaus, Bunker, Wachturm aus Stein, Wachturm aus Holz, hoher Wachturm (Minarett), Glockenturm mit Bleidach,
       Wellblechhütte, drei Zelte, Bretterhütte, Fahrzeughalle, Flugzeugschutzbau, Außenpost, Atombunker,
       zwei Flugzeughallen, 41 Fels- und Steingruppen, vier Grashütten und
-      zwei Garagen, vier Läden, sechs Häuser, ein Minarett und vier achteckige Sockel auf den Karten
+      zwei Garagen, vier Läden, neun Häuser, ein Minarett und vier achteckige Sockel auf den Karten
   [x] Fahrzeuge: GLA Scorpion, Technical (Lieferwagen, Pritschenwagen, Geländewagen), Quad-Kanone, Marauder, Raketen-Buggy,
       Scud-Werfer, Radarwagen, Giftsprüher, Kampfbus, Bombenlaster, Kampfmotorrad;
       USA Humvee, Crusader, Laserpanzer, Paladin, Tomahawk-Werfer, Avenger, Bulldozer, Chinook, Comanche, Raptor, King Raptor,
@@ -182,8 +182,23 @@ NEU SEIT DER ERSTEN VORSCHAU (30.12.2026)
   [x] China: Truppentransporter neu gebaut, acht echte Reifen an gefederten Achsen, Lüftungsgitter mit Lamellen, runde Luken;
       mit aufgerissenem Dach, Wrack und abfliegenden Rädern
   [x] Karten: zwei Läden, auch besetzt, mit Schäden, Trümmern und Schnee (vom Server)
-  [x] Eigener Computergegner "Maverick Army": greift gesammelt von der schwächsten Seite an und baut passend zum Gegner;
-      Helden schleichen zu Kraftwerken und Fabriken, angeschlagene Helden und Veteranen ziehen sich zurück und heilen
+  [x] Keine fremde KI-Mod mehr im Spiel: "Einfach", "Mittel" und "Schwer" bauen auf den Computergegnern des Originalspiels auf,
+      und die Spielregeln sind wieder genau die des Originals 1.04
+  [x] "Mittel" und "Schwer" sind deutlich stärker geworden. Sie bauen jetzt mit mehreren Baufahrzeugen gleichzeitig, sammeln ihre
+      Truppen vor einem Angriff, verteidigen ihre Basis in weiterem Umkreis und bauen später zusätzliche Gebäude, die Geld bringen.
+      Beide bekommen außerdem Geld geschenkt, "Schwer" mehr als "Mittel". "Einfach" spielt wie bisher
+  [x] Partieprotokoll: Von jeder Partie gegen den Computer oder im LAN bleibt eine kleine Datei auf dem eigenen Rechner, mit der sich
+      die ganze Partie später nachvollziehen lässt. Namen und Adressen stehen nicht darin, und von selbst wird nichts verschickt.
+      Wer helfen möchte, die Computergegner zu verbessern, drückt auf dem Ergebnisbildschirm "Share match" und gibt die Datei aus
+      dem Ordner weiter, der sich dann öffnet. Mit "MatchLog = no" in der Options.ini wird nichts aufgezeichnet
+  [x] Auf den Karten "Armored Fury" und "Scorched Earth" spielen jetzt auch Computergegner mit den Armeen der Generäle mit. Bisher
+      standen sie dort nur herum, schon im Originalspiel
+  [x] Eigener Computergegner in zwei Stufen: "Maverick" lebt nur von dem Geld, das er selbst verdient, und liegt zwischen
+      "Einfach" und "Mittel". "Maverick Hard" bekommt zusätzlich Geld geschenkt und ist der stärkste Gegner im Spiel. Beide planen alles selbst:
+      Basis, Außenlager, Truppen, Verbesserungen, Flugzeuge, Hubschrauber und Generalsfähigkeiten. Sie greifen gesammelt von der
+      schwächsten Seite an und bauen passend zum Gegner. Comanche und Helix fliegen zu zweit oder zu dritt dorthin, wo wenig
+      Flugabwehr steht, und lassen sich beschädigt am Flugplatz reparieren. Helden schleichen zu Kraftwerken und Fabriken, angeschlagene Helden und Veteranen
+      ziehen sich zurück und heilen. Die Auswahlliste zeigt jetzt alle Computergegner ohne Scrollen
   [x] China: Inferno-Kanone neu gebaut, rundes Rohr mit Mündungsbremse, offener Verschluss, Stützen und laufende Ketten; mit Schäden,
       Wrack und abfliegenden Teilen
   [x] USA: Kampf-, Aufklärungs-, Hellfire- und Spionagedrohne neu gebaut, Mantelschraube mit einzelnen Blättern, schlanke Flügel mit
@@ -251,8 +266,17 @@ NEU SEIT DER ERSTEN VORSCHAU (30.12.2026)
       offene Tarnweste, Patronengurt, Erkennungsmarken, Gewehr nach dem echten XM29; Gesicht und Ohren danach noch feiner
   [x] Brennende und vergiftete Soldaten neu gebaut (Gift in Grün, Blau und Violett), auch der
       vergiftete Terrorist
-  [x] Karten: Haus in Mogadischu, ein Wohnhaus, ein Hotel und ein Restaurant neu, auch besetzt, mit Schäden, Trümmern und Schnee;
+  [x] Karten: Haus in Mogadischu, ein Wohnhaus, ein Hotel und zwei Restaurants neu, auch besetzt, mit Schäden, Trümmern und Schnee;
       hohes Wohnhaus bei Nacht nachgebessert (vom Server)
+  [x] Karten: vier dieser Häuser noch näher am Original: Flecken auf den Dächern, dickere Geländer und Drahtrollen,
+      Risse im Putz, und nachts leuchten auch die schwach erhellten Fenster
+  [x] Karten: das erste deutsche Stadthaus neu, mit echten Dachpfannen, Gauben, Fensterläden und geschnitztem Portal;
+      auch beschädigt, in Trümmern, besetzt, im Schnee und bei Nacht (vom Server)
+  [x] Karten: das zweite deutsche Stadthaus neu, Gasthof und Fachwerkhaus nebeneinander, mit runden Gauben,
+      echten Dachpfannen und Balken; auch beschädigt, in Trümmern, besetzt, im Schnee und bei Nacht (vom Server)
+  [x] Alle Soldaten viel menschlicher: eigene Gesichter mit Augen, Lidern, Lippen und Bart nach den Porträts im Spiel,
+      dazu echte Finger, Handgelenke und Unterarme. Ranger, Raketensoldat und Panzerjäger tragen den Helm jetzt offen,
+      der Rebell zeigt sein Gesicht; Hacker, Arbeiter, Entführer, Black Lotus und die anderen haben jeder ein eigenes
 
 BEKANNT, WIRD NOCH VERBESSERT
 
@@ -261,5 +285,6 @@ BEKANNT, WIRD NOCH VERBESSERT
 
 NOCH ALT (im Spiel ist noch das alte Modell)
 
-  - Alle übrigen Fahrzeuge, Flugzeuge und Figuren
-  - Die übrigen neutralen Gebäude und Brücken
+  - Zivilisten, Partisanen, Offiziere, UN-Soldaten und Tiere
+  - Die Raptor des Flugzeugträgers, zivile Autos und einige Geschosse
+  - Brücken und etwa die Hälfte der Häuser auf den Karten

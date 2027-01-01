@@ -33,7 +33,7 @@ namespace AI
 
 class MaverickCare;
 
-// Takes over the ground troops as soon as a script of the mod has sent them off, and gathers them in front of the base. They defend it together,
+// Takes over the ground troops as soon as a script has sent them off, and gathers them in front of the base. They defend it together,
 // and they attack together when they are strong enough or when an attack of the enemy has just been beaten back.
 class MaverickArmy
 {

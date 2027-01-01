@@ -1,5 +1,5 @@
 # duel.ps1 : computer players against each other without pictures, one map per pair and both orders of the places. Says who won. For changes of the computer players.
-#   -A X -B H     the two grades: E easy, M normal, H hard, X Maverick
+#   -A X -B H     the two grades: E easy, M normal, H hard, X Maverick Hard, F Maverick (without money from the scripts)
 #   -Armies ...   sides a-l as in LanSelfTest.cpp, both have the same one    -Maps ...   -Frames 27000 = 15 minutes of the match    -Seed 1
 param([string]$A = 'X', [string]$B = 'H', [string]$Armies = 'abcdefghijkl', [string[]]$Maps = @('tournament desert', 'winter wolf'), [int]$Frames = 27000, [int]$Seed = 1, [int]$Max = 8, [int]$Net = 180,
 	[string]$Game = "$PSScriptRoot\..\..\build\stage", [string]$Out = "$PSScriptRoot\..\..\build\tests\duel")

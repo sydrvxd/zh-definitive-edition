@@ -26,6 +26,8 @@
 // The Artificial Intelligence system
 // Author: Michael S. Booth, November 2000
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "Definitive/AI/GuestAIStrategy.h"
+#include "Definitive/AI/Maverick/HelpedAIStrategy.h"
 #include "Common/SimulationValueXfer.h"
 
 #include "Common/CRCDebug.h"
@@ -321,6 +323,7 @@ void AI::init()
 void AI::reset()
 {
 	m_pathfinder->reset();
+	forgetHelpedData();
 	while (m_aiData && m_aiData->m_next) {
 		TAiData *cur = m_aiData;
 		m_aiData = m_aiData->m_next;
@@ -381,11 +384,63 @@ AI::~AI()
 		m_aiData = m_aiData->m_next;
 		delete cur;
 	}
+	delete m_guestData;
+	forgetHelpedData();
+}
+
+// A copy of the settings of this map with what is different for the helped levels. It is made when somebody asks for it, the lists are not copied.
+const TAiData *AI::getHelpedData() const
+{
+	if (m_helpedData == nullptr)
+	{
+		m_helpedData = NEW TAiData;
+		*m_helpedData = *m_aiData;
+		m_helpedData->m_next = nullptr;
+		Definitive::AI::adjustSettings( *m_helpedData );
+	}
+	return m_helpedData;
+}
+
+void AI::forgetHelpedData()
+{
+	if (m_helpedData)
+	{
+		m_helpedData->m_sideInfo = nullptr; // belongs to the settings of the map
+		m_helpedData->m_sideBuildLists = nullptr;
+	}
+	delete m_helpedData;
+	m_helpedData = nullptr;
+}
+
+const TAiData *AI::getAiData( const Player *player ) const
+{
+	if (player && player->isHelpedAIPlayer())
+		return getHelpedData();
+	return m_guestData && player && player->isGuestAIPlayer() ? m_guestData : m_aiData;
+}
+
+const TAiData *AI::getAiData( const Object *object ) const
+{
+	return object ? getAiData( object->getControllingPlayer() ) : m_aiData;
+}
+
+void AI::loadGuestData( Xfer *xfer )
+{
+	if (!Definitive::AI::areGuestsThere())
+		return;
+	TAiData *own = m_aiData;
+	newOverride(); // a copy, the file of the guests changes it
+	m_aiData->m_next = nullptr;
+	INI ini;
+	ini.load( Definitive::AI::GUEST_SETTINGS, INI_LOAD_OVERWRITE, xfer );
+	m_guestData = m_aiData;
+	m_aiData = own;
 }
 
 
 void AI::newOverride()
 {
+	forgetHelpedData();
 	TAiData *cur = m_aiData;
 	m_aiData = NEW TAiData;
 	*m_aiData = *cur;
@@ -713,7 +768,7 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 
 		Real distSqr = ThePartitionManager->getDistanceSquared(me, theEnemy, FROM_BOUNDINGSPHERE_2D);
 		Real dist = WWMath::Sqrtf(distSqr);
-		Int modifier = (Int)WWMath::Div_Safe(dist, getAiData()->m_attackPriorityDistanceModifier);
+		Int modifier = (Int)WWMath::Div_Safe(dist, getAiData(me)->m_attackPriorityDistanceModifier);
 		Int modPriority = curPriority-modifier;
 		if (modPriority < 1)
 			modPriority = 1;
@@ -814,7 +869,7 @@ Real AI::getAdjustedVisionRangeForObject(const Object *object, Int factorsToCons
 {
 	Real originalRange = object->getVisionRange();
 	const AIUpdateInterface *ai = object->getAI();
-	const TAiData *aiData = TheAI->getAiData();
+	const TAiData *aiData = TheAI->getAiData(object);
 
 	if (!ai)
 	{
@@ -862,11 +917,11 @@ Real AI::getAdjustedVisionRangeForObject(const Object *object, Int factorsToCons
 					break;
 
 				case MM_Mood_Alert:
-					originalRange *= TheAI->getAiData()->m_alertRangeModifier;
+					originalRange *= aiData->m_alertRangeModifier;
 					break;
 
 				case MM_Mood_Aggressive:
-					originalRange *= TheAI->getAiData()->m_aggressiveRangeModifier;
+					originalRange *= aiData->m_aggressiveRangeModifier;
 					break;
 			}
 		}

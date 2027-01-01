@@ -57,6 +57,7 @@ struct AIStrategyDescriptor
 	Bool challengeEnabled;
 	Bool challengeMapReveal;
 	IAIStrategy *(*create)();
+	GameDifficulty difficulty = DIFFICULTY_HARD;
 };
 
 const AIStrategyDescriptor *const *getRegisteredAIStrategies( Int &outCount );

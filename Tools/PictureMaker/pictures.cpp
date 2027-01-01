@@ -177,7 +177,7 @@ int wmain(int argc, wchar_t** argv)
 	if (IsProcessorFeaturePresent(40 /* AVX2 */) && (id[2] >> 12 & 1) && !(argc > 2 && !wcscmp(argv[2], L"-sse"))) conv = convAVX;
 	if (!loadWeights()) return 3;
 	std::wstring dir = argv[1]; while (!dir.empty() && dir.back() == L'\\') dir.pop_back();
-	addArchive(dir + L"\\ZHLan\\AdvancedAI.zhlan"); addFolder(dir); addFolder(dir + L"\\ZH_Generals");
+	addFolder(dir); addFolder(dir + L"\\ZH_Generals");
 
 	// where every picture is
 	struct Image { std::string name, texture; int l, t, r, b; };

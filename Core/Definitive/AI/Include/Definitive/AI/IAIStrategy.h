@@ -29,6 +29,7 @@
 class AIPlayer;
 class AISkirmishPlayer;
 class Player;
+class SpecialPowerTemplate;
 class Xfer;
 struct Coord3D;
 struct Region2D;
@@ -42,8 +43,18 @@ namespace AI
 enum class AIStrategyType : Int
 {
 	Retail = 0,
-	Maverick = 1
+	Maverick = 1, // with the money the scripts of the hard computer give it
+	MaverickFair = 2, // only with the money it earns
+	GuestEasy = 3, // with scripts that do not belong to this game
+	GuestMedium = 4,
+	GuestHard = 5,
+	Helped = 6 // the medium and the hard level, see HelpedAIStrategy
 };
+
+constexpr Bool isGuest( AIStrategyType type )
+{
+	return type == AIStrategyType::GuestEasy || type == AIStrategyType::GuestMedium || type == AIStrategyType::GuestHard;
+}
 
 /**
  * Interface for modular AI behavior strategies layered onto AIPlayer/AISkirmishPlayer.
@@ -56,6 +67,12 @@ public:
 
 	virtual AIStrategyType getType() const = 0;
 	virtual const char *getName() const = 0;
+	virtual Bool livesOnItsIncome() const = 0; // the scripts give it no money
+
+	// Asked at the start of a skirmish. TRUE: it builds the base and the troops itself, the player gets no scripts, no teams and no build list of the skirmish side
+	virtual Bool planItself() = 0;
+	virtual Bool plansItself() const = 0;
+	virtual void onNewMap( AISkirmishPlayer &skirmish ) = 0; // only when it plans itself
 
 	virtual void onUpdate( AIPlayer &ai ) = 0;
 	virtual void onSkirmishUpdate( AISkirmishPlayer &skirmish ) = 0;
@@ -66,7 +83,8 @@ public:
 	virtual Bool usesFogFilteredSuperweapons() const = 0;
 
 	virtual Bool computeVisibleEnemyBounds( const AIPlayer &ai, Int playerNdx, Region2D &outBounds ) const = 0;
-	virtual Bool refineSuperweaponMilitaryTarget( const AIPlayer &ai, Int playerNdx, Real weaponRadius, Bool targetMilitaryUnits, Int &ioCash, Coord3D &ioBestPos ) const = 0;
+	virtual Bool refineSuperweaponMilitaryTarget( const AIPlayer &ai, const SpecialPowerTemplate &power, Int playerNdx, Real weaponRadius, Bool targetMilitaryUnits, Int &ioCash, Coord3D &ioBestPos ) const = 0;
+	virtual Bool scoresEnemies() const = 0; // FALSE: the enemy is chosen like in the original, the next one is not asked
 	virtual Real scoreEnemyForAcquire( const AISkirmishPlayer &skirmish, Player *enemy, Real distSqr, Bool inBadShape ) const = 0;
 
 	virtual void xferPlayerState( Xfer *xfer, XferVersion version ) = 0;

@@ -3,7 +3,13 @@
 ZH Definitive Edition ist eine **veränderte Fassung** des Quellcodes von „Command & Conquer: Generals – Zero Hour“, den
 Electronic Arts im Jahr 2025 unter der GNU General Public License v3 mit Zusatzbedingungen veröffentlicht hat
 (siehe [LICENSE.md](LICENSE.md)). Es ist kein Produkt von Electronic Arts und wird von EA weder unterstützt noch empfohlen.
-Zum Spielen sind die Dateien eines eigenen, gekauften Exemplars des Originalspiels nötig. Sie sind hier nicht enthalten.
+
+EA has not endorsed and does not support this product.
+
+Zum Spielen ist ein eigenes, gekauftes Exemplar des Originalspiels nötig. Die Mod liest dessen Dateien und verändert sie nicht.
+Ihre Packs enthalten neue Modelle und überarbeitete Bilder, dazu Teile des Originals, auf denen sie aufbauen (Knochen, Bewegungen,
+einzelne Netze und Bilder). Sie gehören weiter Electronic Arts und werden nach den
+[Regeln von EA für Mods](https://www.ea.com/games/command-and-conquer/news/modding-faq) verwendet. Die Mod ist kostenlos.
 
 Der Quellcode enthält Arbeit von:
 
@@ -13,9 +19,6 @@ Der Quellcode enthält Arbeit von:
 
 Die Vermerke dieser Autoren stehen unverändert in den Kommentaren des Quellcodes. Änderungen für ZH Definitive Edition sind dort
 mit „Definitive Edition“ gekennzeichnet; sie begannen am 28.12.2026.
-
-Das Paket `AdvancedAI.pack` enthält die Mod „AdvancedAIMod“ 0.98 von Lion und r42, verbessert von AEI (Version 2.8 vom 22.08.2015,
-vorgestellt bei C&C Labs). Die Rechte an der Mod liegen bei ihren Autoren.
 
 Verwendete Bibliotheken: SDL3 und SDL3_image (zlib), FFmpeg (LGPL 2.1), miniaudio (gemeinfrei/MIT-0), GLM (MIT), zlib,
 Jolt Physics (MIT), stb (gemeinfrei/MIT), d3d8to9 (BSD 2), LZH-Light. Die Schriften in `assets/fonts` stehen unter den dort beiliegenden Lizenzen.

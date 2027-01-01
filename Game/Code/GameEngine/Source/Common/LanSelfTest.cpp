@@ -34,7 +34,7 @@
 //     glaN (the first N computer players are GLA)
 //     interface (goes through the parts of the interface and takes pictures)
 //     sideN (side of the player: 0 America, 1 China, 2 GLA)
-//     slots...  (three characters for every computer player: grade E, M, H or X for the extra AI, side a-l as in s_sides, team 0-3 or - for none, for example slotsHa0Me1Ei-)
+//     slots...  (three characters for every computer player: grade E, M, H, X and F for Maverick or P, Q, R for the guests, side a-l as in s_sides, team 0-3 or - for none, for example slotsHa0Me1Ei-)
 //     crowdN (N figures in one place)
 //     places (shows given places of the map, see ShowPlaces.cpp)
 //     logN (logs the checksum every N frames instead of 300)
@@ -914,8 +914,8 @@ void logTally(UnsignedInt frame)
 				aircraft += obj->isKindOf(KINDOF_AIRCRAFT) && obj->isKindOf(KINDOF_CAN_ATTACK);
 				troops += obj->isKindOf(KINDOF_CAN_ATTACK) && !obj->isKindOf(KINDOF_STRUCTURE) && !obj->isKindOf(KINDOF_AIRCRAFT);
 			}
-		fprintf(s_log, "TALLY frame=%u player=%d side=%s ai=%s alive=%d built=%d lost=%d destroyed=%d buildings=%d/%d razed=%d earned=%d cash=%u army=%d base=%d gatherers=%d builders=%d depots=%d factories=%d defenses=%d troops=%d aircraft=%d\n", frame, i, player->getPlayerTemplate()->getName().str(),
-			player->isMaverickAIPlayer() ? "X" : player->getPlayerDifficulty() == DIFFICULTY_HARD ? "H" : player->getPlayerDifficulty() == DIFFICULTY_NORMAL ? "M" : "E",
+		fprintf(s_log, "TALLY frame=%u player=%d side=%s ai=%c alive=%d built=%d lost=%d destroyed=%d buildings=%d/%d razed=%d earned=%d cash=%u army=%d base=%d gatherers=%d builders=%d depots=%d factories=%d defenses=%d troops=%d aircraft=%d\n", frame, i, player->getPlayerTemplate()->getName().str(),
+			player->livesOnItsIncome() ? 'F' : player->isMaverickAIPlayer() ? 'X' : (player->isGuestAIPlayer() ? "PQR" : "EMH")[player->getPlayerDifficulty()],
 			TheVictoryConditions->hasSinglePlayerBeenDefeated(player) ? 0 : 1, score->getTotalUnitsBuilt(), score->getTotalUnitsLost(), score->getTotalUnitsDestroyed(),
 			score->getTotalBuildingsBuilt(), score->getTotalBuildingsLost(), score->getTotalBuildingsDestroyed(), score->getTotalMoneyEarned(), player->getMoney()->countMoney(), army, base, gatherers, builders, depots, factories, defenses, troops, aircraft);
 	}
@@ -937,7 +937,7 @@ void setAISlots(LANGameInfo* game)
 		if (number < s_numAI && number * 3 + 2 < (Int)strlen(s_slots))
 		{
 			const char* wanted = s_slots + number * 3;
-			slot.setState(wanted[0] == 'E' ? SLOT_EASY_AI : wanted[0] == 'M' ? SLOT_MED_AI : wanted[0] == 'X' ? SLOT_MAVERICK_AI : SLOT_BRUTAL_AI);
+			slot.setState(wanted[0] == 'E' ? SLOT_EASY_AI : wanted[0] == 'M' ? SLOT_MED_AI : wanted[0] == 'X' ? SLOT_MAVERICK_AI : wanted[0] == 'F' ? SLOT_MAVERICK_FAIR_AI : wanted[0] == 'P' ? SLOT_GUEST_EASY_AI : wanted[0] == 'Q' ? SLOT_GUEST_MED_AI : wanted[0] == 'R' ? SLOT_GUEST_BRUTAL_AI : SLOT_BRUTAL_AI);
 			slot.setPlayerTemplate(ThePlayerTemplateStore->getTemplateNumByName(s_sides[wanted[1] - 'a']));
 			slot.setTeamNumber(wanted[2] == '-' ? -1 : wanted[2] - '0');
 		}
@@ -1209,7 +1209,7 @@ void reloadState(UnsignedInt frame)
 void updateMenus(UnsignedInt now)
 {
 	const UnsignedInt t = now - s_begin;
-	if (strcmp(s_map, "all") == 0 || strcmp(s_map, "weak") == 0 || strcmp(s_map, "defaults") == 0)
+	if (strcmp(s_map, "all") == 0 || strcmp(s_map, "weak") == 0 || strcmp(s_map, "defaults") == 0 || strcmp(s_map, "grades") == 0 || strcmp(s_map, "share") == 0)
 	{
 		if (!ShowMenus_update(t, s_map))
 			finish("OK");
@@ -1386,7 +1386,7 @@ void LanSelfTest_configure(const char* spec)
 	{
 		slots += 5;
 		size_t length = 0;
-		while (length + 3 < sizeof(s_slots) && strchr("EMHX", slots[length]) && slots[length] && slots[length + 1] >= 'a' && slots[length + 1] < 'a' + (Int)ARRAY_SIZE(s_sides)
+		while (length + 3 < sizeof(s_slots) && strchr("EMHXFPQR", slots[length]) && slots[length] && slots[length + 1] >= 'a' && slots[length + 1] < 'a' + (Int)ARRAY_SIZE(s_sides)
 			&& (slots[length + 2] == '-' || (slots[length + 2] >= '0' && slots[length + 2] <= '3')))
 			length += 3;
 		memcpy(s_slots, slots, length);

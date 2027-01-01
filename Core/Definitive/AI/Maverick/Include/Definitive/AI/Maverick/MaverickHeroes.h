@@ -36,17 +36,20 @@ class MaverickCare;
 class MaverickHeroes
 {
 public:
-	void update( Player &player, const Coord3D &home, const MaverickCare &care );
+	void update( Player &player, const Coord3D &home, const MaverickCare &care, Bool ownBase );
+	Int getReserve() const { return m_reserve; } // the price of the hero that comes next
+	void xferReserve( Xfer *xfer ); // since version 7
 	void xfer( Xfer *xfer );
 
 private:
 	enum Step { HOME, SNEAK, STRIKE, LEAVE };
 	struct Hero { ObjectID id; Int step; ObjectID target; Coord3D gap; UnsignedInt since; };
 
-	void order( Player &player, UnsignedInt now );
+	void order( Player &player, UnsignedInt now, Bool ownBase );
 
 	std::vector<Hero> m_heroes;
 	UnsignedInt m_next = 0, m_nextOrder = 0;
+	Int m_reserve = 0;
 };
 
 } // namespace AI

@@ -18,14 +18,22 @@
 
 
 // GeneralsX @refactor fbraz3 17/12/2026 Modular Maverick AI Strategy extracted from AIPlayer/AISkirmishPlayer
-// Maverick plays with the scripts of the hard computer of the mod and leads its troops itself: MaverickArmy, MaverickProduction, MaverickHeroes, MaverickCare, MaverickCapture.
+// Maverick plays skirmishes without the scripts of the game: it builds its base (MaverickBase), chooses its units (MaverickProduction), its upgrades and the powers of the
+// general (MaverickResearch), uses them (MaverickPowers) and leads the troops (MaverickArmy, MaverickHeroes, MaverickCare, MaverickCapture).
+// In the General's Challenge the scripts of the map build, it only leads the troops and orders more of them.
 
 #include "PreRTS.h"
+#include <algorithm>
+#include <vector>
+#include "Common/BuildAssistant.h"
+#include "Common/GlobalData.h"
+#include "Common/Money.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/Recorder.h"
 #include "Common/SpreadFrame.h"
 #include "Common/Team.h"
+#include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
 #if RTS_ZEROHOUR
@@ -33,15 +41,22 @@
 #include "GameClient/CampaignManager.h"
 #endif
 #include "GameClient/InGameUI.h"
+#include "GameLogic/AIPathfind.h"
 #include "GameLogic/AIPlayer.h"
 #include "GameLogic/AISkirmishPlayer.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/Module/ProductionUpdate.h"
+#include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/PartitionManager.h"
+#include "GameLogic/SidesList.h"
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/VictoryConditions.h"
 #include "GameNetwork/GameInfo.h"
 #include "Definitive/AI/AIStrategyFactory.h"
+#include "Common/SpecialPower.h"
 #include "Definitive/AI/Maverick/MaverickAIStrategy.h"
+#include "Definitive/AI/Maverick/MaverickStrategy.h"
 
 namespace Definitive
 {
@@ -110,6 +125,36 @@ static Real aiEnemyCost( Real distSqr, Bool crippled, Bool alreadyTargetedByAnot
 	return (cost < 0.0f) ? 0.0f : cost;
 }
 
+// The special powers that bring a building down
+static Bool destroysBuildings( const SpecialPowerTemplate &power )
+{
+	switch( power.getSpecialPowerType() )
+	{
+		case SPECIAL_DAISY_CUTTER:
+		case SPECIAL_CARPET_BOMB:
+		case SPECIAL_CHINA_CARPET_BOMB:
+		case EARLY_SPECIAL_CHINA_CARPET_BOMB:
+		case SPECIAL_ARTILLERY_BARRAGE:
+		case SPECIAL_A10_THUNDERBOLT_STRIKE:
+		case SPECIAL_SPECTRE_GUNSHIP:
+		case SPECIAL_NEUTRON_MISSILE:
+		case SPECIAL_SCUD_STORM:
+		case SPECIAL_PARTICLE_UPLINK_CANNON:
+		case AIRF_SPECIAL_DAISY_CUTTER:
+		case AIRF_SPECIAL_CARPET_BOMB:
+		case AIRF_SPECIAL_A10_THUNDERBOLT_STRIKE:
+		case AIRF_SPECIAL_SPECTRE_GUNSHIP:
+		case NUKE_SPECIAL_NEUTRON_MISSILE:
+		case SUPW_SPECIAL_NEUTRON_MISSILE:
+		case SUPW_SPECIAL_PARTICLE_UPLINK_CANNON:
+		case LAZR_SPECIAL_PARTICLE_UPLINK_CANNON:
+		case SUPR_SPECIAL_CRUISE_MISSILE:
+			return TRUE;
+		default:
+			return FALSE;
+	}
+}
+
 Bool MaverickAIStrategy::isOffenseSuppressed() const
 {
 	if( isCutsceneActive() )
@@ -122,6 +167,28 @@ Bool MaverickAIStrategy::isOffenseSuppressed() const
 			return TRUE;
 	}
 	return FALSE;
+}
+
+// Maverick Hard gets money it has not earned, most of it at the start. The hard computer of the game gets presents from its scripts as well.
+void MaverickAIStrategy::givePresents( Player &player )
+{
+	constexpr Int EARLY = 9000, LATER = 5000; // in a minute
+	constexpr UnsignedInt EARLY_MINUTES = 4;
+	const UnsignedInt now = TheGameLogic->getFrame();
+	if( now % LOGICFRAMES_PER_SECOND != 0 )
+		return;
+	const Int money = (now < EARLY_MINUTES * 60 * LOGICFRAMES_PER_SECOND ? EARLY : LATER) / 60;
+	player.getMoney()->deposit( money, FALSE, FALSE );
+	m_base.addIncome( money );
+	m_research.addIncome( money );
+}
+
+void MaverickAIStrategy::onNewMap( AISkirmishPlayer &skirmish )
+{
+	m_base.begin( *skirmish.m_player );
+	skirmish.m_baseCenter = m_base.getHome();
+	skirmish.m_baseRadius = m_base.getRadius();
+	skirmish.m_baseCenterSet = TRUE;
 }
 
 void MaverickAIStrategy::onUpdate( AIPlayer &aiPlayer )
@@ -151,21 +218,31 @@ void MaverickAIStrategy::onUpdate( AIPlayer &aiPlayer )
 	if( cutsceneActive )
 		return;
 
-	m_production.update( *aiPlayer.m_player );
+	if( m_own )
+	{
+		SpreadFrame::Step step( "base" );
+		if( !m_fair )
+			givePresents( *aiPlayer.m_player );
+		m_base.update( *aiPlayer.m_player );
+		const Int spendable = aiPlayer.m_player->getMoney()->countMoney() - m_base.getReserve();
+		if( m_base.isOpen() )
+			m_research.update( *aiPlayer.m_player, spendable );
+		m_powers.update( *aiPlayer.m_player );
+		m_air.update( *aiPlayer.m_player, aiPlayer.m_baseCenter );
+		m_helicopters.update( *aiPlayer.m_player, aiPlayer.m_baseCenter, spendable );
+	}
+	constexpr Int KEEP = 3000; // this money stays for what the scripts of a challenge have planned
+	m_production.update( *aiPlayer.m_player, m_base.getReserve() + m_research.getReserve() + m_heroes.getReserve(), m_own ? 0 : KEEP, m_own );
 	if( !aiPlayer.m_player->isPlayableSide() || !aiPlayer.m_baseCenterSet )
 		return;
 	m_care.update( *aiPlayer.m_player, aiPlayer.m_baseCenter );
 	if( isOffenseSuppressed() )
 		return;
-	m_heroes.update( *aiPlayer.m_player, aiPlayer.m_baseCenter, m_care );
-	m_capture.update( aiPlayer, *aiPlayer.m_player, aiPlayer.m_baseCenter );
+	m_heroes.update( *aiPlayer.m_player, aiPlayer.m_baseCenter, m_care, m_own );
+	m_capture.update( *aiPlayer.m_player, aiPlayer.m_baseCenter, m_own );
 	{
 		SpreadFrame::Step step( "army" );
-		std::vector<const Team *> assembling;
-		for( DLINK_ITERATOR<TeamInQueue> it = aiPlayer.iterate_TeamBuildQueue(); !it.done(); it.advance() )
-			assembling.push_back( it.cur()->m_team );
-		for( DLINK_ITERATOR<TeamInQueue> it = aiPlayer.iterate_TeamReadyQueue(); !it.done(); it.advance() )
-			assembling.push_back( it.cur()->m_team );
+		const std::vector<const Team *> assembling = aiPlayer.getAssemblingTeams();
 		m_army.update( { aiPlayer.m_player, aiPlayer.m_baseCenter, aiPlayer.m_baseRadius, assembling.data(), (Int)assembling.size(), m_capture.getSoldier(), &m_care } );
 	}
 }
@@ -224,7 +301,7 @@ Bool MaverickAIStrategy::computeVisibleEnemyBounds( const AIPlayer &aiPlayer, In
 	return hasVisibleBounds;
 }
 
-Bool MaverickAIStrategy::refineSuperweaponMilitaryTarget( const AIPlayer &aiPlayer, Int playerNdx, Real weaponRadius, Bool targetMilitaryUnits, Int &ioCash, Coord3D &ioBestPos ) const
+Bool MaverickAIStrategy::refineSuperweaponMilitaryTarget( const AIPlayer &aiPlayer, const SpecialPowerTemplate &power, Int playerNdx, Real weaponRadius, Bool targetMilitaryUnits, Int &ioCash, Coord3D &ioBestPos ) const
 {
 	if( !targetMilitaryUnits )
 		return FALSE;
@@ -285,6 +362,23 @@ Bool MaverickAIStrategy::refineSuperweaponMilitaryTarget( const AIPlayer &aiPlay
 			if( testedCells.size() >= 24 )
 				break;
 		}
+
+		const Storm *storm = stormAgainst( *aiPlayer.m_player );
+		for( const Object *obj = storm && destroysBuildings( power ) ? TheGameLogic->getFirstObject() : nullptr; obj; obj = obj->getNextObject() )
+		{
+			const Bool technology = obj->isKindOf( KINDOF_FS_STRATEGY_CENTER );
+			if( (!technology && !obj->isKindOf( KINDOF_FS_SUPPLY_DROPZONE )) || obj->getControllingPlayer() != enemy || obj->isEffectivelyDead() || obj->getShroudedStatus( observerNdx ) == OBJECTSHROUD_SHROUDED )
+				continue;
+			const Coord3D pos = *obj->getPosition();
+			Coord3D around = pos;
+			const Int cash = (technology ? storm->powerTechnology : storm->powerIncome) + AIPlayer::getPlayerSuperweaponValue( &around, playerNdx, 2 * weaponRadius, targetMilitaryUnits, TRUE, observerNdx );
+			if( cash > ioCash )
+			{
+				ioCash = cash;
+				ioBestPos = pos;
+				improved = TRUE;
+			}
+		}
 	}
 	return improved;
 }
@@ -322,6 +416,16 @@ void MaverickAIStrategy::xferPlayerState( Xfer *xfer, XferVersion version )
 	m_heroes.xfer( xfer );
 	m_care.xfer( xfer );
 	m_capture.xfer( xfer );
+	if( version < 7 )
+		return;
+	xfer->xferBool( &m_own );
+	m_heroes.xferReserve( xfer );
+	m_base.xfer( xfer );
+	m_research.xfer( xfer );
+	m_powers.xfer( xfer );
+	m_air.xfer( xfer );
+	if( version >= 8 )
+		m_helicopters.xfer( xfer );
 }
 
 void MaverickAIStrategy::xferSkirmishState( Xfer *xfer, XferVersion version )
@@ -456,7 +560,12 @@ void MaverickAIStrategy::doSurrender( AISkirmishPlayer &skirmish )
 
 static IAIStrategy *createMaverickStrategy()
 {
-	return new MaverickAIStrategy();
+	return new MaverickAIStrategy( FALSE );
+}
+
+static IAIStrategy *createMaverickFairStrategy()
+{
+	return new MaverickAIStrategy( TRUE );
 }
 
 const AIStrategyDescriptor &getMaverickDescriptor()
@@ -464,8 +573,8 @@ const AIStrategyDescriptor &getMaverickDescriptor()
 	static const AIStrategyDescriptor kDescriptor = {
 		AIStrategyType::Maverick,
 		"maverick",
-		L"Maverick Army",
-		L"Maverick",
+		L"Maverick Hard",
+		L"MAVERICK HARD",
 		SLOT_MAVERICK_AI,
 		'X',
 		TRUE,
@@ -474,6 +583,26 @@ const AIStrategyDescriptor &getMaverickDescriptor()
 		TRUE,
 		TRUE,
 		&createMaverickStrategy
+	};
+	return kDescriptor;
+}
+
+// Not in the General's Challenge: what its opponents own is a part of those maps
+const AIStrategyDescriptor &getMaverickFairDescriptor()
+{
+	static const AIStrategyDescriptor kDescriptor = {
+		AIStrategyType::MaverickFair,
+		"maverick_fair",
+		L"Maverick",
+		L"MAVERICK",
+		SLOT_MAVERICK_FAIR_AI,
+		'F',
+		TRUE,
+		TRUE,
+		TRUE,
+		FALSE,
+		FALSE,
+		&createMaverickFairStrategy
 	};
 	return kDescriptor;
 }

@@ -291,6 +291,12 @@ Bool OptionPreferences::getArchiveReplaysEnabled() const
 	return FALSE;
 }
 
+Bool OptionPreferences::getMatchLogEnabled() const
+{
+	OptionPreferences::const_iterator it = find("MatchLog");
+	return it == end() || stricmp(it->second.str(), "no") != 0;
+}
+
 Bool OptionPreferences::getAlternateMouseModeEnabled()
 {
 	OptionPreferences::const_iterator it = find("UseAlternateMouse");

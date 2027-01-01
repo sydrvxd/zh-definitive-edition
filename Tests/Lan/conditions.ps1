@@ -20,7 +20,7 @@ function New-Copy($name, [scriptblock]$wanted, $extra) {
 	if ($extra -and (Test-Path $extra)) { Copy-Item $extra "$folder\Packs" }
 	$folder
 }
-$plain = New-Copy 'plain' { param($n) $n -in 'Core', 'AdvancedAI' }
+$plain = New-Copy 'plain' { param($n) $n -eq 'Core' }
 $full = New-Copy 'full' { $true } $Buildings
 
 $high = @{ StaticGameLOD = 'VeryHigh'; AntiAliasing = 4; TextureFilter = 'Anisotropic'; AnisotropyLevel = 16; EnablePostProcessing = 'yes'; PostProcessBloom = 'yes'; PostProcessFXAA = 'yes'; PostProcessHDR = 'yes'; AdvancedShadows = 'yes'; AdvancedLighting = 'yes'; WaterReflections = 'yes'; VehicleHeadlights = 'yes'; ExplosionDynamicLights = 'yes'; FPSLimit = 'no' }

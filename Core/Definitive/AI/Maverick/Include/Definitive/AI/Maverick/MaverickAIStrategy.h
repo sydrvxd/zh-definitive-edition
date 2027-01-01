@@ -27,11 +27,16 @@
 #include "Common/GameType.h"
 #include "Definitive/AI/AIStrategyRegistry.h"
 #include "Definitive/AI/IAIStrategy.h"
+#include "Definitive/AI/Maverick/MaverickAir.h"
 #include "Definitive/AI/Maverick/MaverickArmy.h"
+#include "Definitive/AI/Maverick/MaverickBase.h"
 #include "Definitive/AI/Maverick/MaverickCapture.h"
 #include "Definitive/AI/Maverick/MaverickCare.h"
+#include "Definitive/AI/Maverick/MaverickHelicopters.h"
 #include "Definitive/AI/Maverick/MaverickHeroes.h"
+#include "Definitive/AI/Maverick/MaverickPowers.h"
 #include "Definitive/AI/Maverick/MaverickProduction.h"
+#include "Definitive/AI/Maverick/MaverickResearch.h"
 
 namespace Definitive
 {
@@ -41,8 +46,14 @@ namespace AI
 class MaverickAIStrategy : public IAIStrategy
 {
 public:
-	virtual AIStrategyType getType() const override { return AIStrategyType::Maverick; }
-	virtual const char *getName() const override { return "Maverick"; }
+	explicit MaverickAIStrategy( Bool fair ) : m_fair( fair ) {}
+
+	virtual AIStrategyType getType() const override { return m_fair ? AIStrategyType::MaverickFair : AIStrategyType::Maverick; }
+	virtual const char *getName() const override { return m_fair ? "Maverick" : "Maverick Hard"; }
+	virtual Bool livesOnItsIncome() const override { return m_fair; }
+	virtual Bool planItself() override { return m_own = TRUE; }
+	virtual Bool plansItself() const override { return m_own; }
+	virtual void onNewMap( AISkirmishPlayer &skirmish ) override;
 
 	virtual void onUpdate( AIPlayer &ai ) override;
 	virtual void onSkirmishUpdate( AISkirmishPlayer &skirmish ) override;
@@ -53,7 +64,8 @@ public:
 	virtual Bool usesFogFilteredSuperweapons() const override { return TRUE; }
 
 	virtual Bool computeVisibleEnemyBounds( const AIPlayer &ai, Int playerNdx, Region2D &outBounds ) const override;
-	virtual Bool refineSuperweaponMilitaryTarget( const AIPlayer &ai, Int playerNdx, Real weaponRadius, Bool targetMilitaryUnits, Int &ioCash, Coord3D &ioBestPos ) const override;
+	virtual Bool refineSuperweaponMilitaryTarget( const AIPlayer &ai, const SpecialPowerTemplate &power, Int playerNdx, Real weaponRadius, Bool targetMilitaryUnits, Int &ioCash, Coord3D &ioBestPos ) const override;
+	virtual Bool scoresEnemies() const override { return TRUE; }
 	virtual Real scoreEnemyForAcquire( const AISkirmishPlayer &skirmish, Player *enemy, Real distSqr, Bool inBadShape ) const override;
 
 	virtual void xferPlayerState( Xfer *xfer, XferVersion version ) override;
@@ -61,7 +73,15 @@ public:
 
 private:
 	void doSurrender( AISkirmishPlayer &skirmish );
+	void givePresents( Player &player );
 
+	const Bool m_fair;
+	Bool m_own = FALSE; // without the scripts, with these:
+	MaverickBase m_base;
+	MaverickResearch m_research;
+	MaverickPowers m_powers;
+	MaverickAir m_air;
+	MaverickHelicopters m_helicopters;
 	MaverickArmy m_army;
 	MaverickProduction m_production;
 	MaverickHeroes m_heroes;
@@ -74,6 +94,7 @@ private:
 };
 
 const AIStrategyDescriptor &getMaverickDescriptor();
+const AIStrategyDescriptor &getMaverickFairDescriptor();
 
 } // namespace AI
 } // namespace Definitive

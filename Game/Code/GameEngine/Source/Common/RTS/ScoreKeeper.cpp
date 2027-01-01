@@ -57,6 +57,7 @@
 
 #include "Common/GameState.h"
 #include "Common/KindOf.h"
+#include "Common/MatchLog.h"
 #include "Common/Player.h"
 #include "Common/ScoreKeeper.h"
 #include "Common/ThingFactory.h"
@@ -149,6 +150,7 @@ void ScoreKeeper::addObjectBuilt( const Object *o)
 		if (it != m_objectsBuilt.end())
 			existingCount = it->second;
 		m_objectsBuilt[o->getTemplate()] = existingCount + 1;
+		MatchLog_object('+', m_myPlayerIdx, o);
 	}
 }
 
@@ -241,6 +243,7 @@ void ScoreKeeper::addObjectCaptured( const Object *o )
 		if (it != m_objectsCaptured.end())
 			existingCount = it->second;
 		m_objectsCaptured[o->getTemplate()] = existingCount + 1;
+		MatchLog_object('c', m_myPlayerIdx, o);
 	}
 }
 
@@ -288,6 +291,7 @@ void ScoreKeeper::addObjectDestroyed( const Object *o)
 		if (it != m_objectsDestroyed[playerIdx].end())
 			existingCount = it->second;
 		m_objectsDestroyed[playerIdx][o->getTemplate()] = existingCount + 1;
+		MatchLog_object('x', m_myPlayerIdx, o);
 	}
 }
 
@@ -330,6 +334,7 @@ void ScoreKeeper::addObjectLost( const Object *o )
 		if (it != m_objectsLost.end())
 			existingCount = it->second;
 		m_objectsLost[o->getTemplate()] = existingCount + 1;
+		MatchLog_object('-', m_myPlayerIdx, o);
 	}
 }
 

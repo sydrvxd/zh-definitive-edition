@@ -40,6 +40,7 @@
 #include "Definitive/AI/Maverick/MaverickCare.h"
 #include "Definitive/AI/Maverick/MaverickGap.h"
 #include "Definitive/AI/Maverick/MaverickHeroes.h"
+#include "Definitive/AI/Maverick/MaverickStrategy.h"
 #include "Definitive/AI/Maverick/MaverickTools.h"
 
 namespace Definitive
@@ -51,12 +52,16 @@ namespace
 {
 
 constexpr Real MOST_DANGER = 0.35f; // on the way: one place in three seen by a detector, more is not risked
-constexpr Int SPARE_MONEY = 6000; // a hero is only ordered from what the mod does not need
+constexpr Int SPARE_MONEY = 6000; // with the scripts: a hero is only ordered from what they do not need
 constexpr Real STRIKE_DISTANCE = 420.0f;
 
 // What it is worth to lose a building
-Real worthOf( const Object *obj )
+Real worthOf( const Object *obj, const Storm *storm )
 {
+	if( storm && obj->isKindOf( KINDOF_FS_STRATEGY_CENTER ) )
+		return storm->heroTechnology;
+	if( storm && obj->isKindOf( KINDOF_FS_SUPPLY_DROPZONE ) )
+		return storm->heroIncome;
 	if( obj->isKindOf( KINDOF_FS_SUPERWEAPON ) )
 		return 5.0f;
 	if( obj->isKindOf( KINDOF_FS_SUPPLY_CENTER ) || obj->isKindOf( KINDOF_FS_FACTORY ) )
@@ -71,12 +76,13 @@ struct Watch { Coord3D pos; Real reach, weight; };
 
 } // namespace
 
-void MaverickHeroes::update( Player &player, const Coord3D &home, const MaverickCare &care )
+void MaverickHeroes::update( Player &player, const Coord3D &home, const MaverickCare &care, Bool ownBase )
 {
 	if( !isTurn( m_next, LOGICFRAMES_PER_SECOND, player, Part::Heroes ) )
 		return;
 	const UnsignedInt now = TheGameLogic->getFrame();
 	const Int me = player.getPlayerIndex();
+	const Storm *storm = stormAgainst( player );
 
 	std::vector<Hero> heroes;
 	std::vector<Object *> units, targets;
@@ -121,7 +127,7 @@ void MaverickHeroes::update( Player &player, const Coord3D &home, const Maverick
 		}
 	}
 	m_heroes.swap( heroes );
-	order( player, now );
+	order( player, now, ownBase );
 
 	const auto danger = [&watches]( Real x, Real y )
 	{
@@ -212,8 +218,8 @@ void MaverickHeroes::update( Player &player, const Coord3D &home, const Maverick
 						continue;
 					worth = obj->isKindOf( KINDOF_HARVESTER ) || obj->isKindOf( KINDOF_DOZER ) ? 2.0f : obj->getTemplate()->friend_getBuildCost() / 700.0f;
 				}
-				else if( obj->isKindOf( KINDOF_STRUCTURE ) && worthOf( obj ) > 1.0f && powerFor( obj ) )
-					worth = worthOf( obj );
+				else if( obj->isKindOf( KINDOF_STRUCTURE ) && worthOf( obj, storm ) > 1.0f && powerFor( obj ) )
+					worth = worthOf( obj, storm );
 				else
 					continue;
 				choice.push_back( { -worth / ((1.0f + danger( obj->getPosition()->x, obj->getPosition()->y )) * (1500.0f + distance( pos, *obj->getPosition() ))), obj } );
@@ -285,31 +291,43 @@ void MaverickHeroes::update( Player &player, const Coord3D &home, const Maverick
 	}
 }
 
-// One hero as soon as the money for it lies around. Jarmen Kell is used when the mod has built him, but not ordered: he has no building to destroy.
-void MaverickHeroes::order( Player &player, UnsignedInt now )
+// One hero at a time. Jarmen Kell is used when the scripts have built him, but not ordered: he has no building to destroy.
+void MaverickHeroes::order( Player &player, UnsignedInt now, Bool ownBase )
 {
-	if( now < m_nextOrder || !m_heroes.empty() || (Int)player.getMoney()->countMoney() < SPARE_MONEY || !player.getCanBuildUnits() )
+	if( now < m_nextOrder )
 		return;
 	m_nextOrder = now + 5 * LOGICFRAMES_PER_SECOND;
-	for( BuildListInfo *info = player.getBuildList(); info; info = info->getNext() )
+	m_reserve = 0;
+	const Int money = player.getMoney()->countMoney();
+	if( !m_heroes.empty() || !player.getCanBuildUnits() || (!ownBase && money < SPARE_MONEY) )
+		return;
+	Object *from = nullptr;
+	const ThingTemplate *hero = nullptr;
+	forEachFactory( player, [&]( Object &factory, ProductionUpdateInterface &production )
 	{
-		Object *factory = TheGameLogic->findObjectByID( info->getObjectID() );
-		if( factory == nullptr || factory->getControllingPlayer() != &player || factory->testStatus( OBJECT_STATUS_UNDER_CONSTRUCTION ) || factory->testStatus( OBJECT_STATUS_SOLD ) )
-			continue;
-		ProductionUpdateInterface *production = factory->getProductionUpdateInterface();
-		const CommandSet *commands = production && production->getProductionCount() < 2 ? TheControlBar->findCommandSet( factory->getCommandSetString() ) : nullptr;
+		const CommandSet *commands = hero == nullptr && production.getProductionCount() < 2 ? TheControlBar->findCommandSet( factory.getCommandSetString() ) : nullptr;
 		for( Int i = 0; commands && i < MAX_COMMANDS_PER_SET; ++i )
 		{
 			const CommandButton *button = commands->getCommandButton( i );
 			const ThingTemplate *kind = button && button->getCommandType() == GUI_COMMAND_UNIT_BUILD ? button->getThingTemplate() : nullptr;
-			if( kind && kind->isKindOf( KINDOF_HERO ) && kind->isKindOf( KINDOF_INFANTRY ) && !strstr( kind->getName().str(), "JarmenKell" ) && production->canQueueCreateUnit( kind ) == CANMAKE_OK && TheBuildAssistant->canMakeUnit( factory, kind ) == CANMAKE_OK &&
-				production->queueCreateUnit( kind, production->requestUniqueUnitID() ) )
+			if( kind && kind->isKindOf( KINDOF_HERO ) && kind->isKindOf( KINDOF_INFANTRY ) && !strstr( kind->getName().str(), "JarmenKell" ) && player.canBuild( kind ) && production.canQueueCreateUnit( kind ) == CANMAKE_OK )
 			{
-				m_nextOrder = now + 90 * LOGICFRAMES_PER_SECOND;
-				return;
+				from = &factory;
+				hero = kind;
 			}
 		}
-	}
+	} );
+	if( hero == nullptr )
+		return;
+	if( money < hero->calcCostToBuild( &player ) )
+		m_reserve = hero->calcCostToBuild( &player ); // the troops wait until this one is paid
+	else if( ProductionUpdateInterface *production = from->getProductionUpdateInterface(); TheBuildAssistant->canMakeUnit( from, hero ) == CANMAKE_OK && production->queueCreateUnit( hero, production->requestUniqueUnitID() ) )
+		m_nextOrder = now + (ownBase && !stormAgainst( player ) ? 240 : 90) * LOGICFRAMES_PER_SECOND;
+}
+
+void MaverickHeroes::xferReserve( Xfer *xfer )
+{
+	xfer->xferInt( &m_reserve );
 }
 
 void MaverickHeroes::xfer( Xfer *xfer )

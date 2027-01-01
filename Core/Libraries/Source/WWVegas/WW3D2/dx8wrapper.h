@@ -284,14 +284,14 @@ class DX8Wrapper
 
 	static void Draw(
 		unsigned primitive_type,
-		unsigned short start_index,
-		unsigned short polygon_count,
+		unsigned start_index,
+		unsigned polygon_count,
 		unsigned short min_vertex_index=0,
 		unsigned short vertex_count=0);
 	static bool Draw_Instanced(
 		unsigned primitive_type,
-		unsigned short start_index,
-		unsigned short polygon_count,
+		unsigned start_index,
+		unsigned polygon_count,
 		unsigned short min_vertex_index,
 		unsigned short vertex_count,
 		const Matrix3D *transforms,
@@ -396,31 +396,31 @@ public:
 
 	static void Draw_Triangles(
 		unsigned buffer_type,
-		unsigned short start_index,
-		unsigned short polygon_count,
+		unsigned start_index,
+		unsigned polygon_count,
 		unsigned short min_vertex_index,
 		unsigned short vertex_count);
 	static void Draw_Triangles(
-		unsigned short start_index,
-		unsigned short polygon_count,
+		unsigned start_index,
+		unsigned polygon_count,
 		unsigned short min_vertex_index,
 		unsigned short vertex_count);
 	static void Draw_Strip(
-		unsigned short start_index,
-		unsigned short index_count,
+		unsigned start_index,
+		unsigned index_count,
 		unsigned short min_vertex_index,
 		unsigned short vertex_count);
 	static bool Supports_Gpu_Instancing();
 	static bool Draw_Triangles_Instanced(
-		unsigned short start_index,
-		unsigned short polygon_count,
+		unsigned start_index,
+		unsigned polygon_count,
 		unsigned short min_vertex_index,
 		unsigned short vertex_count,
 		const Matrix3D *transforms,
 		unsigned int instance_count);
 	static bool Draw_Strip_Instanced(
-		unsigned short start_index,
-		unsigned short polygon_count,
+		unsigned start_index,
+		unsigned polygon_count,
 		unsigned short min_vertex_index,
 		unsigned short vertex_count,
 		const Matrix3D *transforms,

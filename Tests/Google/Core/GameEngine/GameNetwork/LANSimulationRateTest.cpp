@@ -10,6 +10,7 @@
 #include "Common/MultiplayerSettings.h"
 #include "Common/PlayerTemplate.h"
 #include "GameClient/MapUtil.h"
+#include "Definitive/AI/AIStrategyRegistry.h"
 #include "GameNetwork/LANAPI.h"
 #include "GameNetwork/LANAPICallbacks.h"
 
@@ -415,7 +416,7 @@ TEST_F(LANSimulationRate, ExistingGuestFollowsOnlyAValidatedHostDowngrade)
 	room->allowFallback(true);
 	// Maverick slots can be serialized and parsed without a localization service.
 	for (Int i = 3; i < MAX_SLOTS; ++i)
-		room->getLANSlot(i)->setState(SLOT_MAVERICK_AI);
+		room->getLANSlot(i)->setState(i % 2 ? SLOT_MAVERICK_AI : SLOT_MAVERICK_FAIR_AI);
 	guest.requestJoin();
 	host.receive(guest.sent(LANMessage::MSG_REQUEST_JOIN_60HZ), guestIP);
 	ASSERT_EQ(guestIP, room->getIP(1));
@@ -437,6 +438,18 @@ TEST_F(LANSimulationRate, ExistingGuestFollowsOnlyAValidatedHostDowngrade)
 	const LANMessage options = host.sent(LANMessage::MSG_GAME_OPTIONS);
 	ASSERT_EQ(LANMessage::MSG_GAME_OPTIONS, options.messageType);
 	EXPECT_EQ(hostIP, host.source(LANMessage::MSG_GAME_OPTIONS));
+	// The guests have to read the same grades from it that the host has chosen.
+	const char *place = options.GameOptions.options;
+	for (Int i = 3; i < MAX_SLOTS; ++i)
+	{
+		place = std::strstr(place, i % 2 ? ":CX," : ":CF,");
+		ASSERT_NE(nullptr, place);
+		const Definitive::AI::AIStrategyDescriptor *grade = Definitive::AI::findAIStrategyByWireCode(place[2]);
+		ASSERT_NE(nullptr, grade);
+		EXPECT_EQ(room->getLANSlot(i)->getState(), grade->slotState);
+		EXPECT_EQ(grade, Definitive::AI::findAIStrategyByType(grade->type));
+		++place;
+	}
 	guest.receive(options, legacyIP);
 	LANMessage invalid = options;
 	++invalid.GameOptions.roomSeed;

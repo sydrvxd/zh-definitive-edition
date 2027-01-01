@@ -10,8 +10,11 @@ target_include_directories(corei_definitive_ai_public INTERFACE
 target_sources(corei_definitive_ai_private INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/Include/Definitive/AI/AIStrategyFactory.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Include/Definitive/AI/AIStrategyRegistry.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/Include/Definitive/AI/GuestAIStrategy.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Include/Definitive/AI/IAIStrategy.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/Include/Definitive/AI/PlainAIStrategy.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/AIStrategyFactory.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Source/GuestAIStrategy.cpp
 )
 
 target_include_directories(corei_definitive_ai_private INTERFACE

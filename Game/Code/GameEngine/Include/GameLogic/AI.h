@@ -288,6 +288,9 @@ public:
 
 	static void parseAiDataDefinition( INI* ini );
 	const TAiData *getAiData() {return m_aiData;}
+	const TAiData *getAiData( const Player *player ) const; ///< the settings of this player, guests bring their own
+	const TAiData *getAiData( const Object *object ) const;
+	void loadGuestData( Xfer *xfer );
 
 	// Note: Does not work for things that do not have AI. (This is in AI.h, after all)
 	static Real getAdjustedVisionRangeForObject(const Object *object, Int factorsToConsider);
@@ -307,6 +310,10 @@ protected:
 	// Definitive Edition: where every group stands in the list. Groups without members stay in the list, late in a match it is long and was searched for every order
 	std::unordered_map<UnsignedInt, std::list<AIGroup *>::iterator> m_groupPlaces;
 	TAiData *m_aiData;
+	TAiData *m_guestData = nullptr;
+	mutable TAiData *m_helpedData = nullptr;
+	const TAiData *getHelpedData() const;
+	void forgetHelpedData();
 	void newOverride();
 	void addSideInfo(AISideInfo *info);
 

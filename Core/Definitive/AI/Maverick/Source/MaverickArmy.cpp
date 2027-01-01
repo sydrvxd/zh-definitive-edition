@@ -44,7 +44,7 @@ namespace AI
 namespace
 {
 
-// All strengths are prices. The values were found with some thousand matches against the hard computer of the mod.
+// All strengths are prices. The values were found with some thousand matches against hard computer players.
 constexpr Real NEAR_RALLY = 450.0f; // belongs to the reserve
 constexpr Real LOCAL = 650.0f; // takes part in a fight
 constexpr Real APART = 350.0f; // so far ahead of the others a unit waits for them
@@ -76,7 +76,7 @@ Real reachOf( const Object *tower )
 
 Bool isGroundTroop( const Object *obj )
 {
-	return obj->isKindOf( KINDOF_CAN_ATTACK ) && !obj->isKindOf( KINDOF_STRUCTURE ) && !obj->isKindOf( KINDOF_AIRCRAFT ) && !obj->isKindOf( KINDOF_DOZER ) &&
+	return obj->isKindOf( KINDOF_CAN_ATTACK ) && !obj->isKindOf( KINDOF_MONEY_HACKER ) && !obj->isKindOf( KINDOF_STRUCTURE ) && !obj->isKindOf( KINDOF_AIRCRAFT ) && !obj->isKindOf( KINDOF_DOZER ) &&
 		!obj->isKindOf( KINDOF_HARVESTER ) && !obj->isKindOf( KINDOF_HERO ) && !obj->isKindOf( KINDOF_PROJECTILE ) && !obj->isKindOf( KINDOF_MINE );
 }
 
@@ -160,7 +160,7 @@ void MaverickArmy::update( const Situation &s )
 					continue; // these have something else to do
 				TheScriptEngine->removeAllSequentialScripts( team ); // the rest of the way is ours
 			}
-			// The mod builds a team only once at a time, so the next one can be ordered as soon as this one has joined the army
+			// The scripts build a team only once at a time, so the next one can be ordered as soon as this one has joined the army
 			if( team != army && !teamsStay )
 				obj->setTeam( army );
 			obj->getAI()->setIsRecruitable( FALSE );
@@ -220,6 +220,7 @@ void MaverickArmy::update( const Situation &s )
 	m_repelled = std::max( threat, m_repelled * 0.985f ); // half of it after 45 s
 
 	// 3. The target: the nearest building of the enemy that is known, those that earn or produce something first
+	const Storm *storm = stormAgainst( *s.player );
 	const auto findTarget = [&]( const Coord3D &from )
 	{
 		Real best = 0.0f;
@@ -231,6 +232,10 @@ void MaverickArmy::update( const Situation &s )
 			Real d = distance( from, e.pos );
 			if( e.obj->isKindOf( KINDOF_CASH_GENERATOR ) || e.obj->isKindOf( KINDOF_FS_SUPPLY_CENTER ) || e.obj->isKindOf( KINDOF_FS_FACTORY ) || e.obj->isKindOf( KINDOF_FS_POWER ) )
 				d *= 0.7f;
+			if( storm && e.obj->isKindOf( KINDOF_FS_STRATEGY_CENTER ) )
+				d *= storm->toTechnology;
+			if( storm && (e.obj->isKindOf( KINDOF_FS_SUPPLY_DROPZONE ) || e.obj->isKindOf( KINDOF_FS_SUPPLY_CENTER )) )
+				d *= storm->toIncome;
 			if( !any || d < best )
 			{
 				any = TRUE;
@@ -279,7 +284,7 @@ void MaverickArmy::update( const Situation &s )
 	}
 
 	const Real minutes = now / (60.0f * LOGICFRAMES_PER_SECOND);
-	const Real need = std::min<Real>( NEED_MOST, NEED + NEED_PER_MINUTE * minutes ) * m_caution;
+	const Real need = std::min<Real>( NEED_MOST, NEED + NEED_PER_MINUTE * minutes ) * m_caution * (storm && minutes < storm->minutes ? storm->need : 1.0f);
 	const auto send = [&]()
 	{
 		for( size_t i = 0; i < count; ++i )

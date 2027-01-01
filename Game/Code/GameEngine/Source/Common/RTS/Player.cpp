@@ -46,6 +46,8 @@
 
 #define DEFINE_SCIENCE_AVAILABILITY_NAMES
 
+#include "Definitive/AI/GuestAIStrategy.h"
+#include "Definitive/AI/Maverick/HelpedAIStrategy.h"
 #include "Common/ActionManager.h"
 #include "Common/BuildAssistant.h"
 #include "Common/CRCDebug.h"
@@ -55,6 +57,7 @@
 #include "Common/MessageStream.h"
 #include "Common/MiscAudio.h"
 #include "Common/PerfTimer.h"
+#include "Common/MatchLog.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
@@ -868,12 +871,18 @@ void Player::initFromDict(const Dict* d)
 		AsciiString mySide = getSide();
 		Int i, skirmishNdx;
 		Bool found = false;
+		const Bool guest = Definitive::AI::isGuest((Definitive::AI::AIStrategyType)d->getInt(TheKey_skirmishAIStrategy, &exists));
 		AsciiString  qualTemplatePlayerName;
 		for (skirmishNdx=0; skirmishNdx<TheSidesList->getNumSkirmishSides(); skirmishNdx++) {
 			AsciiString templateName = TheSidesList->getSkirmishSideInfo(skirmishNdx)->getDict()->getAsciiString(TheKey_playerFaction);
+			AsciiString name = TheSidesList->getSkirmishSideInfo(skirmishNdx)->getDict()->getAsciiString(TheKey_playerName);
+			if (name.startsWith(Definitive::AI::GUEST_PREFIX) != guest)
+				continue;
+			if (guest)
+				name = name.str() + strlen(Definitive::AI::GUEST_PREFIX); // the scripts know it without
 			pt = ThePlayerTemplateStore->findPlayerTemplate(NAMEKEY(templateName));
 			if (pt && pt->getSide() == mySide) {
-				qualTemplatePlayerName.format("%s%d", TheSidesList->getSkirmishSideInfo(skirmishNdx)->getDict()->getAsciiString(TheKey_playerName).str(), m_mpStartIndex);
+				qualTemplatePlayerName.format("%s%d", name.str(), m_mpStartIndex);
 				found = true;
 				break;
 			}
@@ -902,10 +911,18 @@ void Player::initFromDict(const Dict* d)
 				{
 					m_ai->setMaverickAI(true);
 				}
+				else if (Definitive::AI::isHelped(difficulty))
+				{
+					m_ai->setAIStrategy(Definitive::AI::AIStrategyType::Helped);
+				}
 			}
 		}
 
-		if (!found)
+		if (m_ai && m_ai->planItself())
+		{
+			// Needs neither the scripts nor the teams, it keeps the default team of its own like a human player
+		}
+		else if (!found)
 		{
 			DEBUG_CRASH(("Could not find skirmish player for side %s", mySide.str()));
 		} else {
@@ -1172,9 +1189,24 @@ Bool Player::isSkirmishAIPlayer()
 	return m_ai ? m_ai->isSkirmishAI() : false;
 }
 
+Bool Player::isGuestAIPlayer() const
+{
+	return m_ai && m_ai->isGuest();
+}
+
+Bool Player::isHelpedAIPlayer() const
+{
+	return m_ai && m_ai->isHelped();
+}
+
 Bool Player::isMaverickAIPlayer() const
 {
 	return m_ai ? m_ai->isMaverickAI() : false;
+}
+
+Bool Player::livesOnItsIncome() const
+{
+	return m_ai ? m_ai->livesOnItsIncome() : false;
 }
 
 // GeneralsX @feature fbraz3 12/05/2026 Enable or disable Maverick AI on this player's AI controller
@@ -2608,6 +2640,7 @@ Bool Player::addScience(ScienceType science)
 	//DEBUG_LOG(("Adding Science %s",TheScienceStore->getInternalNameForScience(science).str()));
 
 	m_sciences.push_back(science);
+	MatchLog_gained("science", getPlayerIndex(), TheScienceStore->getInternalNameForScience(science));
 
 	// 'wake up' any special powers controlled by, well, stuff
 	for (PlayerTeamList::iterator it = m_playerTeamPrototypes.begin();
@@ -3135,6 +3168,7 @@ Upgrade *Player::addUpgrade( const UpgradeTemplate *upgradeTemplate, UpgradeStat
 	{
 		m_upgradesInProgress.clear( newMask );
 		m_upgradesCompleted.set( newMask );
+		MatchLog_gained("upgrade", getPlayerIndex(), upgradeTemplate->getUpgradeName());
 		onUpgradeCompleted( upgradeTemplate );
 	}
 

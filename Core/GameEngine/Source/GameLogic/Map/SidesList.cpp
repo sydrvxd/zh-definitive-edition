@@ -45,6 +45,7 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "Definitive/AI/GuestAIStrategy.h"
 #include "Common/DataChunk.h"
 #include "Common/GameState.h"
 #include "Common/PlayerTemplate.h"
@@ -422,6 +423,7 @@ SidesInfo *SidesList::findSkirmishSideInfo(AsciiString name, Int* index /*= null
 }
 
 static AsciiString static_readPlayerNames[SidesList::MAX_SKIRMISH_SIDES];
+static const char *static_prefix = ""; // of the sides that are read
 
 /**
 * ParsePlayersDataChunk - read players names data chunk.
@@ -443,6 +445,8 @@ static Bool ParsePlayersDataChunk(DataChunkInput &file, DataChunkInfo *info, voi
 	Int i;
 	for (i=0; i<numNames; i++) {
 		AsciiString playerName = file.readAsciiString();
+		if (playerName.isNotEmpty())
+			playerName.format("%s%s", static_prefix, AsciiString(playerName).str());
 		if (i < SidesList::MAX_SKIRMISH_SIDES) {
 			static_readPlayerNames[i] = playerName;
 		}
@@ -451,7 +455,7 @@ static Bool ParsePlayersDataChunk(DataChunkInput &file, DataChunkInfo *info, voi
 			// GeneralsX @bugfix fbraz3/gpherai 05/10/2026 Import missing skirmish player definitions
 			// from SkirmishScripts chunk to dynamically support mod factions on custom/retail maps (#335).
 			if (sides && !playerName.isEmpty() && sides->findSkirmishSideInfo(playerName) == nullptr) {
-				if (sideDict.getAsciiString(TheKey_playerName).isEmpty()) {
+				if (static_prefix[0] != 0 || sideDict.getAsciiString(TheKey_playerName).isEmpty()) {
 					sideDict.setAsciiString(TheKey_playerName, playerName);
 				}
 				sides->addSkirmishSide(&sideDict);
@@ -459,6 +463,21 @@ static Bool ParsePlayersDataChunk(DataChunkInput &file, DataChunkInfo *info, voi
 				fprintf(stderr, "[SKIRMISH_DIAG] Imported missing skirmish side '%s' from SkirmishScripts\n", playerName.str());
 				fflush(stderr);
 #endif
+			}
+		}
+		else if (sides && playerName.startsWith("Skirmish") && sides->findSkirmishSideInfo(playerName) == nullptr)
+		{
+			// The file has only the names, the map has the sides. Armored Fury and Scorched Earth are older than the generals and have the first
+			// three armies only: computer players with another army did nothing there.
+			AsciiString faction;
+			faction.format("Faction%s", playerName.str() + strlen("Skirmish"));
+			if (ThePlayerTemplateStore->findPlayerTemplate(NAMEKEY(faction)))
+			{
+				Dict side;
+				side.setAsciiString(TheKey_playerName, playerName);
+				side.setBool(TheKey_playerIsHuman, FALSE);
+				side.setAsciiString(TheKey_playerFaction, faction);
+				sides->addSkirmishSide(&side);
 			}
 		}
 	}
@@ -479,6 +498,11 @@ static Bool ParseTeamsDataChunk(DataChunkInput &file, DataChunkInfo *info, void 
 		Dict teamDict = file.readDict();
 		AsciiString teamName = teamDict.getAsciiString(TheKey_teamName);
 		AsciiString player = teamDict.getAsciiString(TheKey_teamOwner);
+		if (static_prefix[0] != 0)
+		{
+			player.format("%s%s", static_prefix, AsciiString(player).str());
+			teamDict.setAsciiString(TheKey_teamOwner, player);
+		}
 		if (sides->findSkirmishSideInfo(player)) {
 			// player exists, so just add it.
 			sides->addSkirmishTeam(&teamDict);
@@ -491,7 +515,83 @@ static Bool ParseTeamsDataChunk(DataChunkInput &file, DataChunkInfo *info, void 
 	return true;
 }
 
-void SidesList::prepareForMP_or_Skirmish()
+void SidesList::readSkirmishScripts( const AsciiString& path )
+{
+	CachedFileInputStream theInputStream;
+	if (theInputStream.open(path)) {
+#ifdef ALLOW_DEBUG_UTILS
+			fprintf(stderr, "[SKIRMISH_DIAG] Opened SkirmishScripts.scb successfully\n");
+			fflush(stderr);
+#endif
+			ChunkInputStream *pStrm = &theInputStream;
+			DataChunkInput file( pStrm );
+			file.registerParser( "PlayerScriptsList", AsciiString::TheEmptyString, ScriptList::ParseScriptsDataChunk );
+			file.registerParser( "ScriptsPlayers", AsciiString::TheEmptyString, ParsePlayersDataChunk );
+			file.registerParser( "ScriptTeams", AsciiString::TheEmptyString, ParseTeamsDataChunk );
+			if (!file.parse(this)) {
+#ifdef ALLOW_DEBUG_UTILS
+				fprintf(stderr, "[SKIRMISH_DIAG] ERROR parsing SkirmishScripts.scb\n");
+				fflush(stderr);
+#endif
+				DEBUG_LOG(("ERROR - Unable to read in skirmish scripts."));
+				return;
+			}
+			ScriptList *scripts[MAX_PLAYER_COUNT];
+			Int count = ScriptList::getReadScripts(scripts);
+#ifdef ALLOW_DEBUG_UTILS
+			fprintf(stderr, "[SKIRMISH_DIAG] Parsed SkirmishScripts.scb scriptCount=%d\n", count);
+			fflush(stderr);
+#endif
+			Int i;
+			for (i=0; i<count; i++) {
+				Int curSide = -1;
+				Int j;
+				for (j=0; j<m_numSkirmishSides; j++) {
+ 						AsciiString name = getSkirmishSideInfo(j)->getDict()->getAsciiString(TheKey_playerName);
+					if (name == static_readPlayerNames[i]) {
+						curSide = j;
+						break;
+					}
+				}
+				if (curSide == -1)
+				{
+					deleteInstance(scripts[i]);
+					scripts[i] = nullptr;
+					continue;
+				}
+
+				deleteInstance(getSkirmishSideInfo(curSide)->getScriptList());
+				getSkirmishSideInfo(curSide)->setScriptList(scripts[i]);
+				scripts[i] = nullptr;
+			}
+			for (i=0; i<MAX_SKIRMISH_SIDES; i++) {
+				static_readPlayerNames[i].clear();
+			}
+	} else {
+#ifdef ALLOW_DEBUG_UTILS
+		fprintf(stderr, "[SKIRMISH_DIAG] FAILED to open SkirmishScripts.scb path='%s'\n", path.str());
+		fflush(stderr);
+#endif
+	}
+}
+
+// The sides of the guests stand behind those of the game, with another name. Each gets its own scripts and teams.
+void SidesList::addGuests()
+{
+	static_prefix = Definitive::AI::GUEST_PREFIX;
+	for (Int i = m_numSkirmishSides - 1; i >= 0; i--)
+	{
+		Dict d(*m_skirmishSides[i].getDict());
+		AsciiString name;
+		name.format("%s%s", static_prefix, d.getAsciiString(TheKey_playerName).str());
+		d.setAsciiString(TheKey_playerName, name);
+		addSkirmishSide(&d);
+	}
+	readSkirmishScripts(Definitive::AI::GUEST_SCRIPTS);
+	static_prefix = "";
+}
+
+void SidesList::prepareForMP_or_Skirmish( Bool withGuests )
 {
 	m_skirmishTeamrec.clear();
 	Int i;
@@ -541,65 +641,10 @@ void SidesList::prepareForMP_or_Skirmish()
 #endif
 		DEBUG_LOG(("Skirmish map using standard scripts"));
 		m_skirmishTeamrec.clear();
-		CachedFileInputStream theInputStream;
-		if (theInputStream.open(path)) {
-#ifdef ALLOW_DEBUG_UTILS
-				fprintf(stderr, "[SKIRMISH_DIAG] Opened SkirmishScripts.scb successfully\n");
-				fflush(stderr);
-#endif
-				ChunkInputStream *pStrm = &theInputStream;
-				DataChunkInput file( pStrm );
-				file.registerParser( "PlayerScriptsList", AsciiString::TheEmptyString, ScriptList::ParseScriptsDataChunk );
-				file.registerParser( "ScriptsPlayers", AsciiString::TheEmptyString, ParsePlayersDataChunk );
-				file.registerParser( "ScriptTeams", AsciiString::TheEmptyString, ParseTeamsDataChunk );
-				if (!file.parse(this)) {
-#ifdef ALLOW_DEBUG_UTILS
-					fprintf(stderr, "[SKIRMISH_DIAG] ERROR parsing SkirmishScripts.scb\n");
-					fflush(stderr);
-#endif
-					DEBUG_LOG(("ERROR - Unable to read in skirmish scripts."));
-					return;
-				}
-				ScriptList *scripts[MAX_PLAYER_COUNT];
-				Int count = ScriptList::getReadScripts(scripts);
-#ifdef ALLOW_DEBUG_UTILS
-				fprintf(stderr, "[SKIRMISH_DIAG] Parsed SkirmishScripts.scb scriptCount=%d\n", count);
-				fflush(stderr);
-#endif
-				Int i;
-				for (i=0; i<count; i++) {
-					Int curSide = -1;
-					Int j;
-					for (j=0; j<m_numSkirmishSides; j++) {
- 						AsciiString name = getSkirmishSideInfo(j)->getDict()->getAsciiString(TheKey_playerName);
-						if (name == static_readPlayerNames[i]) {
-							curSide = j;
-							break;
-						}
-					}
-					if (curSide == -1)
-					{
-						deleteInstance(scripts[i]);
-						scripts[i] = nullptr;
-						continue;
-					}
-
-					deleteInstance(getSkirmishSideInfo(curSide)->getScriptList());
-					getSkirmishSideInfo(curSide)->setScriptList(scripts[i]);
-					scripts[i] = nullptr;
-				}
-				for (i=0; i<MAX_SKIRMISH_SIDES; i++) {
-					static_readPlayerNames[i].clear();
-				}
-		} else {
-#ifdef ALLOW_DEBUG_UTILS
-			fprintf(stderr, "[SKIRMISH_DIAG] FAILED to open SkirmishScripts.scb path='%s'\n", path.str());
-			fflush(stderr);
-#endif
-		}
-
-
+		readSkirmishScripts(path);
 	}
+	if (withGuests)
+		addGuests();
 }
 
 

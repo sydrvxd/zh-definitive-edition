@@ -8,7 +8,7 @@ pwsh Tests/Lan/regression.ps1 -Only rec-*         # some of them
 pwsh Tests/Lan/regression.ps1 -Only defcon6 -Accept   # take over new values, only after a change of the rules that was intended
 ```
 
-The first number in `matches.txt` (`rules`) is the checksum of the ini files. If it differs, `AdvancedAI.pack` or the original game is another version, and all values are different for that reason alone.
+The first number in `matches.txt` (`rules`) is the checksum of the ini files. If it differs, the original game is another version, and all values are different for that reason alone. The scripts of the computer players (`SkirmishScripts.scb`) come from the original game as well.
 
 `-Accept` hides every fault that is in the program at that moment. Before, find out for at least one match which object changes first and why.
 

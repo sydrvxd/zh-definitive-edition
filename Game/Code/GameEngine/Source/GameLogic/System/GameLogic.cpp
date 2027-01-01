@@ -45,6 +45,7 @@ int DefinitiveBrowserShouldHoldMatch(void);
 #endif
 #endif
 
+#include "Definitive/AI/GuestAIStrategy.h"
 #include "Common/AudioAffect.h"
 #include "Common/AudioHandleSpecialValues.h"
 #include "Common/BuildAssistant.h"
@@ -1511,7 +1512,14 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 		if (TheGameEngine->isMultiplayerSession() || isSkirmishOrSkirmishReplay)
 		{
 			// Saves off any player, and resets the sides to 0 players so we can add the skirmish players.
-			TheSidesList->prepareForMP_or_Skirmish();
+			Bool guests = FALSE;
+			for (Int i = 0; i < MAX_SLOTS; ++i)
+			{
+				const GameSlot *slot = TheGameInfo->getConstSlot(i);
+				const Definitive::AI::AIStrategyDescriptor *desc = slot ? Definitive::AI::findAIStrategyBySlotState(slot->getState()) : nullptr;
+				guests |= desc && Definitive::AI::isGuest(desc->type);
+			}
+			TheSidesList->prepareForMP_or_Skirmish(guests);
 		}
 
 		//DEBUG_LOG(("Starting LAN game with %d players", TheGameInfo->getNumPlayers()));
@@ -1626,7 +1634,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 					default:
 						if (const Definitive::AI::AIStrategyDescriptor *desc = Definitive::AI::findAIStrategyBySlotState(slot->getState()))
 						{
-							d.setInt(TheKey_skirmishDifficulty, DIFFICULTY_HARD);
+							d.setInt(TheKey_skirmishDifficulty, desc->difficulty);
 							d.setInt(TheKey_skirmishAIStrategy, (Int)desc->type);
 						}
 						break;

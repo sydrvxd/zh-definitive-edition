@@ -18,6 +18,8 @@
 #include "PreRTS.h"
 
 #include "Common/ActionManager.h"
+#include "Common/BuildAssistant.h"
+#include "Common/ThingTemplate.h"
 #include "Common/Player.h"
 #include "Common/SpecialPower.h"
 #include "Common/Team.h"
@@ -27,7 +29,9 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Object.h"
+#include "GameClient/ControlBar.h"
 #include "Definitive/AI/Maverick/MaverickCapture.h"
+#include "Definitive/AI/Maverick/MaverickResearch.h"
 #include "Definitive/AI/Maverick/MaverickTools.h"
 
 namespace Definitive
@@ -35,7 +39,38 @@ namespace Definitive
 namespace AI
 {
 
-void MaverickCapture::update( AIPlayer &ai, Player &player, const Coord3D &home )
+// A soldier that can capture buildings, the cheapest there is
+static void orderSoldier( Player &player )
+{
+	Object *from = nullptr;
+	const ThingTemplate *best = nullptr;
+	forEachFactory( player, [&]( Object &factory, ProductionUpdateInterface &production )
+	{
+		const CommandSet *commands = factory.isKindOf( KINDOF_FS_BARRACKS ) && production.getProductionCount() < 2 ? TheControlBar->findCommandSet( factory.getCommandSetString() ) : nullptr;
+		for( Int i = 0; commands && i < MAX_COMMANDS_PER_SET; ++i )
+		{
+			const CommandButton *button = commands->getCommandButton( i );
+			const ThingTemplate *kind = button && button->getCommandType() == GUI_COMMAND_UNIT_BUILD ? button->getThingTemplate() : nullptr;
+			if( kind == nullptr || kind->isKindOf( KINDOF_HERO ) || (best && kind->friend_getBuildCost() >= best->friend_getBuildCost()) )
+				continue;
+			const ModuleInfo &modules = kind->getBehaviorModuleInfo();
+			for( Int m = 0; m < modules.getCount(); ++m )
+				if( const SpecialPowerModuleData *power = dynamic_cast<const SpecialPowerModuleData *>( modules.getNthData( m ) ); power && power->m_specialPowerTemplate && power->m_specialPowerTemplate->getSpecialPowerType() == SPECIAL_INFANTRY_CAPTURE_BUILDING )
+				{
+					best = kind;
+					from = &factory;
+				}
+			if( from && best == kind && from->getProductionUpdateInterface()->countUnitTypeInQueue( kind ) > 0 )
+				return; // is on its way
+		}
+	} );
+	if( from == nullptr || from->getProductionUpdateInterface()->countUnitTypeInQueue( best ) > 0 )
+		return;
+	if( TheBuildAssistant->canMakeUnit( from, best ) == CANMAKE_OK )
+		from->getProductionUpdateInterface()->queueCreateUnit( best, from->getProductionUpdateInterface()->requestUniqueUnitID() );
+}
+
+void MaverickCapture::update( Player &player, const Coord3D &home, Bool ownBase )
 {
 	if( !isTurn( m_next, 5 * LOGICFRAMES_PER_SECOND, player, Part::Capture ) )
 		return;
@@ -45,7 +80,7 @@ void MaverickCapture::update( AIPlayer &ai, Player &player, const Coord3D &home 
 	for( Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject() )
 	{
 		if( !obj->isKindOf( KINDOF_TECH_BUILDING ) || obj->isKindOf( KINDOF_IMMUNE_TO_CAPTURE ) || obj->isEffectivelyDead() || obj->getControllingPlayer() == &player ||
-			player.getRelationship( obj->getTeam() ) == ALLIES || !isKnown( obj, player.getPlayerIndex() ) )
+			player.getRelationship( obj->getTeam() ) == ALLIES || !(isKnown( obj, player.getPlayerIndex() ) || (ownBase && player.getRelationship( obj->getTeam() ) == NEUTRAL)) )
 			continue;
 		if( target == nullptr || distance( *obj->getPosition(), home ) < distance( *target->getPosition(), home ) )
 			target = obj;
@@ -68,6 +103,8 @@ void MaverickCapture::update( AIPlayer &ai, Player &player, const Coord3D &home 
 			m_soldier = obj->getID();
 		}
 	}
+	if( soldier == nullptr && ownBase )
+		orderSoldier( player );
 	if( soldier == nullptr || !soldier->getAI()->isIdle() || soldier->testStatus( OBJECT_STATUS_IS_USING_ABILITY ) )
 		return;
 
@@ -75,7 +112,7 @@ void MaverickCapture::update( AIPlayer &ai, Player &player, const Coord3D &home 
 	const UpgradeTemplate *upgrade = TheUpgradeCenter->findUpgrade( upgradeName );
 	SpecialPowerModuleInterface *power = soldier->findSpecialPowerModuleInterface( SPECIAL_INFANTRY_CAPTURE_BUILDING );
 	if( power && upgrade && power->getPercentReady() < 1.0f && !player.hasUpgradeComplete( upgrade ) )
-		ai.buildUpgrade( upgradeName );
+		orderUpgrade( player, *upgrade );
 	else if( power && TheActionManager->canCaptureBuilding( soldier, target, CMD_FROM_AI ) )
 		power->doSpecialPowerAtObject( target, 0 );
 	else

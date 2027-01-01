@@ -2240,6 +2240,9 @@ void ScriptActions::doPlayerSellEverything(const AsciiString& playerName)
 	if (!pPlayer) {
 		return;
 	}
+	// The scripts give up as soon as there is no gatherer and little money. Who gets no presents is there quickly and can still recover with a worker.
+	if (pPlayer->livesOnItsIncome() && pPlayer->countObjects(MAKE_KINDOF_MASK(KINDOF_DOZER), KINDOFMASK_NONE) > 0)
+		return;
 	pPlayer->sellEverythingUnderTheSun();
 }
 
@@ -4088,6 +4091,10 @@ void ScriptActions::doGiveMoney(const AsciiString& playerName, Int money)
 
 	Money *m = player->getMoney();
 	if (!m)
+		return;
+
+	// In the first second the scripts pay back what the first dozer and gatherer cost the computer, all that comes later is a present
+	if (money > 0 && TheGameLogic->getFrame() >= LOGICFRAMES_PER_SECOND && player->livesOnItsIncome())
 		return;
 
 	if (money < 0)

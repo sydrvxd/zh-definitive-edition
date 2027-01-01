@@ -27,6 +27,8 @@
 #include "GameClient/GadgetComboBox.h"
 #include "Definitive/AI/AIStrategyFactory.h"
 #include "Definitive/AI/AIStrategyRegistry.h"
+#include "Definitive/AI/GuestAIStrategy.h"
+#include "Definitive/AI/Maverick/HelpedAIStrategy.h"
 #include "Definitive/AI/Maverick/MaverickAIStrategy.h"
 
 namespace Definitive
@@ -37,9 +39,15 @@ namespace AI
 const AIStrategyDescriptor *const *getRegisteredAIStrategies( Int &outCount )
 {
 	static const AIStrategyDescriptor *const kStrategies[] = {
+		&getMaverickFairDescriptor(), // the order in the menus
 		&getMaverickDescriptor(),
+		&getHelpedDescriptor(),
+		&getGuestEasyDescriptor(),
+		&getGuestMediumDescriptor(),
+		&getGuestHardDescriptor(),
 	};
-	outCount = (Int)(sizeof( kStrategies ) / sizeof( kStrategies[0] ));
+	constexpr Int GUESTS = 3;
+	outCount = (Int)(sizeof( kStrategies ) / sizeof( kStrategies[0] )) - (areGuestsThere() ? 0 : GUESTS);
 	return kStrategies;
 }
 
@@ -131,6 +139,7 @@ void populateAIStrategyComboBox( GameWindow *comboBox, Color textColor, AIGameMo
 			GadgetComboBoxSetItemData( comboBox, idx, (void *)(intptr_t)desc->slotState );
 		}
 	}
+	GadgetComboBoxSetMaxDisplay( comboBox, GadgetComboBoxGetLength( comboBox ) ); // all of them without scrolling, nobody looks for more behind the last line
 }
 
 IAIStrategy *createStrategy( AIStrategyType type )

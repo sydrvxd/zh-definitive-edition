@@ -2492,8 +2492,8 @@ void DX8Wrapper::Draw_Sorting_IB_VB(
 
 void DX8Wrapper::Draw(
 	unsigned primitive_type,
-	unsigned short start_index,
-	unsigned short polygon_count,
+	unsigned start_index,
+	unsigned polygon_count,
 	unsigned short min_vertex_index,
 	unsigned short vertex_count)
 {
@@ -2593,8 +2593,8 @@ void DX8Wrapper::Draw(
 
 void DX8Wrapper::Draw_Triangles(
 	unsigned buffer_type,
-	unsigned short start_index,
-	unsigned short polygon_count,
+	unsigned start_index,
+	unsigned polygon_count,
 	unsigned short min_vertex_index,
 	unsigned short vertex_count)
 {
@@ -2613,8 +2613,8 @@ void DX8Wrapper::Draw_Triangles(
 // ----------------------------------------------------------------------------
 
 void DX8Wrapper::Draw_Triangles(
-	unsigned short start_index,
-	unsigned short polygon_count,
+	unsigned start_index,
+	unsigned polygon_count,
 	unsigned short min_vertex_index,
 	unsigned short vertex_count)
 {
@@ -2628,8 +2628,8 @@ void DX8Wrapper::Draw_Triangles(
 // ----------------------------------------------------------------------------
 
 void DX8Wrapper::Draw_Strip(
-	unsigned short start_index,
-	unsigned short polygon_count,
+	unsigned start_index,
+	unsigned polygon_count,
 	unsigned short min_vertex_index,
 	unsigned short vertex_count)
 {
@@ -2644,8 +2644,8 @@ bool DX8Wrapper::Supports_Gpu_Instancing()
 
 bool DX8Wrapper::Draw_Instanced(
 	unsigned primitive_type,
-	unsigned short start_index,
-	unsigned short polygon_count,
+	unsigned start_index,
+	unsigned polygon_count,
 	unsigned short min_vertex_index,
 	unsigned short vertex_count,
 	const Matrix3D *transforms,
@@ -2738,8 +2738,8 @@ bool DX8Wrapper::Draw_Skins(const Definitive::Graphics::BatchPart *parts, unsign
 }
 
 bool DX8Wrapper::Draw_Triangles_Instanced(
-	unsigned short start_index,
-	unsigned short polygon_count,
+	unsigned start_index,
+	unsigned polygon_count,
 	unsigned short min_vertex_index,
 	unsigned short vertex_count,
 	const Matrix3D *transforms,
@@ -2749,8 +2749,8 @@ bool DX8Wrapper::Draw_Triangles_Instanced(
 }
 
 bool DX8Wrapper::Draw_Strip_Instanced(
-	unsigned short start_index,
-	unsigned short polygon_count,
+	unsigned start_index,
+	unsigned polygon_count,
 	unsigned short min_vertex_index,
 	unsigned short vertex_count,
 	const Matrix3D *transforms,

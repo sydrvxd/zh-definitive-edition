@@ -35,6 +35,7 @@
 #include "GameLogic/SidesList.h"
 #include "GameLogic/Weapon.h"
 #include "GameLogic/WeaponSet.h"
+#include "Definitive/AI/Maverick/MaverickHelicopters.h"
 #include "Definitive/AI/Maverick/MaverickProduction.h"
 #include "Definitive/AI/Maverick/MaverickStrategy.h"
 #include "Definitive/AI/Maverick/MaverickTools.h"
@@ -48,7 +49,11 @@ namespace
 {
 
 constexpr UnsignedInt MEMORY = 150; // seconds
-constexpr Int KEEP = 3000; // this money stays for what the mod has planned
+constexpr Real POOR = 0.6f; // a unit that is so much worse than the best one that can be built
+constexpr Int HELICOPTERS = 3; // that are built in turn with the jets
+constexpr Real IN_TURN = 1000.0f; // comes before everything of the army
+constexpr Real MIXTURE = 2.0f; // so much less the next unit of a kind is worth when the whole army already consists of it
+constexpr Int PLENTY = 2500; // is only ordered with so much money
 
 Real healthOf( const ThingTemplate &kind )
 {
@@ -71,6 +76,48 @@ Bool hurts( DamageType type )
 			return TRUE;
 	}
 }
+
+Bool isSoldier( const ThingTemplate &kind )
+{
+	return kind.isKindOf( KINDOF_CAN_ATTACK ) && !kind.isKindOf( KINDOF_AIRCRAFT ) && !kind.isKindOf( KINDOF_DOZER ) && !kind.isKindOf( KINDOF_HARVESTER ) && !kind.isKindOf( KINDOF_HERO );
+}
+
+Bool isJet( const ThingTemplate &kind )
+{
+	return kind.isKindOf( KINDOF_CAN_ATTACK ) && kind.isKindOf( KINDOF_AIRCRAFT ) && !kind.isKindOf( KINDOF_HARVESTER ) && !kind.isKindOf( KINDOF_PRODUCED_AT_HELIPAD );
+}
+
+// The own troops by kinds
+struct Stock
+{
+	struct Kind { const ThingTemplate *kind; Int count; };
+	std::vector<Kind> kinds;
+	Real soldiers = 1000.0f; // what all of them have cost
+
+	explicit Stock( const Player &player )
+	{
+		for( const Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject() )
+		{
+			const ThingTemplate *kind = obj->getTemplate();
+			if( obj->getControllingPlayer() != &player || obj->isEffectivelyDead() || !(isSoldier( *kind ) || isJet( *kind ) || isHelicopter( *kind )) )
+				continue;
+			if( !isJet( *kind ) )
+				soldiers += kind->friend_getBuildCost();
+			const auto known = std::find_if( kinds.begin(), kinds.end(), [kind]( const Kind &k ) { return k.kind->isEquivalentTo( kind ); } );
+			if( known == kinds.end() )
+				kinds.push_back( { kind, 1 } );
+			else
+				++known->count;
+		}
+	}
+	Int count( const ThingTemplate &kind ) const
+	{
+		const auto known = std::find_if( kinds.begin(), kinds.end(), [&kind]( const Kind &k ) { return k.kind->isEquivalentTo( &kind ); } );
+		return known == kinds.end() ? 0 : known->count;
+	}
+};
+
+} // namespace
 
 // Damage per second of the best weapon against the other kind, and how far it reaches
 Real damagePerSecond( const ThingTemplate &from, const ThingTemplate &to, Real &range )
@@ -109,12 +156,22 @@ Real damagePerSecond( const ThingTemplate &from, const ThingTemplate &to, Real &
 	return best;
 }
 
-Bool isSoldier( const ThingTemplate &kind )
+Real loadOfWeapons( const ThingTemplate &from, const ThingTemplate &to )
 {
-	return kind.isKindOf( KINDOF_CAN_ATTACK ) && !kind.isKindOf( KINDOF_AIRCRAFT ) && !kind.isKindOf( KINDOF_DOZER ) && !kind.isKindOf( KINDOF_HARVESTER ) && !kind.isKindOf( KINDOF_HERO );
+	const WeaponTemplateSetVector &sets = from.getWeaponTemplateSets();
+	const WeaponTemplate *weapon = sets.empty() ? nullptr : sets[0].getNth( PRIMARY_WEAPON );
+	if( weapon == nullptr || (weapon->getAntiMask() & (to.isKindOf( KINDOF_AIRCRAFT ) ? WEAPON_ANTI_AIRBORNE_VEHICLE : WEAPON_ANTI_GROUND)) == 0 )
+		return 0.0f;
+	ArmorSetFlags none;
+	none.clear();
+	const ArmorTemplateSet *armorSet = to.findArmorTemplateSet( none );
+	const ArmorTemplate *armor = armorSet ? armorSet->getArmorTemplate() : nullptr;
+	WeaponBonus bonus;
+	Real damage = weapon->getPrimaryDamage( bonus );
+	if( armor )
+		damage = armor->adjustDamage( weapon->getDamageType(), damage );
+	return damage * std::max( 1, weapon->getClipSize() );
 }
-
-} // namespace
 
 void MaverickProduction::look( const Player &player, UnsignedInt now )
 {
@@ -175,43 +232,75 @@ Real MaverickProduction::value( const ThingTemplate &kind, const Player &player 
 	return done <= 0.0f ? 0.0f : WWMath::Sqrtf( done / std::max( taken, reach ) ) / cost * experienceWith( kind );
 }
 
-void MaverickProduction::update( Player &player )
+void MaverickProduction::update( Player &player, Int keep, Int from, Bool ownBase )
 {
 	const UnsignedInt now = TheGameLogic->getFrame();
 	if( isTurn( m_nextLook, 2 * LOGICFRAMES_PER_SECOND, player, Part::Production ) )
 		look( player, now );
-	if( now < m_next || !player.getCanBuildUnits() )
+	if( now < m_next || (!ownBase && now < strategyOf( player ).ordersFrom) || !player.getCanBuildUnits() )
 		return;
 	m_next = now + LOGICFRAMES_PER_SECOND;
-	if( (Int)player.getMoney()->countMoney() < KEEP || now < strategyOf( player ).ordersFrom )
+	const Int money = player.getMoney()->countMoney();
+	if( money < keep + from )
 		return;
 
-	for( BuildListInfo *info = player.getBuildList(); info; info = info->getNext() )
+	const Stock stock( player );
+	std::vector<std::pair<const ThingTemplate *, Real>> values;
+	const auto valueOf = [&]( const ThingTemplate &kind )
 	{
-		Object *factory = TheGameLogic->findObjectByID( info->getObjectID() );
-		if( factory == nullptr || factory->getControllingPlayer() != &player || factory->isKindOf( KINDOF_FS_AIRFIELD ) || factory->testStatus( OBJECT_STATUS_UNDER_CONSTRUCTION ) || factory->testStatus( OBJECT_STATUS_SOLD ) )
-			continue;
-		ProductionUpdateInterface *production = factory->getProductionUpdateInterface();
-		const CommandSet *commands = production && production->getProductionCount() == 0 ? TheControlBar->findCommandSet( factory->getCommandSetString() ) : nullptr;
-		if( commands == nullptr )
-			continue;
-		const ThingTemplate *choice = nullptr;
-		Real best = 0.0f;
-		for( Int i = 0; i < MAX_COMMANDS_PER_SET; ++i )
+		const auto known = std::find_if( values.begin(), values.end(), [&kind]( const auto &v ) { return v.first == &kind; } );
+		if( known != values.end() )
+			return known->second;
+		Real v = value( kind, player );
+		if( isJet( kind ) ) // all kinds in turn, they are good at different targets
+			v = 1.0f / (1.0f + stock.count( kind ));
+		else if( ownBase ) // and the army is a mixture
+			v /= 1.0f + MIXTURE * stock.count( kind ) * kind.friend_getBuildCost() / stock.soldiers;
+		values.push_back( { &kind, v } );
+		return v;
+	};
+	struct Order { Object *factory; const ThingTemplate *kind; Real value; };
+	std::vector<Order> orders;
+	Real most = 0.0f;
+	forEachFactory( player, [&]( Object &factory, ProductionUpdateInterface &production )
+	{
+		const Bool airfield = factory.isKindOf( KINDOF_FS_AIRFIELD );
+		if( airfield && !ownBase )
+			return;
+		const CommandSet *commands = production.getProductionCount() == 0 ? TheControlBar->findCommandSet( factory.getCommandSetString() ) : nullptr;
+		Order order = { &factory, nullptr, 0.0f };
+		for( Int i = 0; commands && i < MAX_COMMANDS_PER_SET; ++i )
 		{
 			const CommandButton *button = commands->getCommandButton( i );
 			const ThingTemplate *kind = button && button->getCommandType() == GUI_COMMAND_UNIT_BUILD ? button->getThingTemplate() : nullptr;
-			if( kind == nullptr || !isSoldier( *kind ) || production->canQueueCreateUnit( kind ) != CANMAKE_OK || TheBuildAssistant->canMakeUnit( factory, kind ) != CANMAKE_OK )
+			if( kind == nullptr || !(airfield ? isJet( *kind ) || isHelicopter( *kind ) : isSoldier( *kind )) || production.canQueueCreateUnit( kind ) != CANMAKE_OK || !player.canBuild( kind ) )
 				continue;
-			const Real v = value( *kind, player );
-			if( v > best )
+			Real v = valueOf( *kind );
+			if( isJet( *kind ) )
+				v *= IN_TURN; // the places for them are few
+			else if( isHelicopter( *kind ) && stock.count( *kind ) < HELICOPTERS )
+				v = IN_TURN / (1.0f + stock.count( *kind ));
+			if( v > order.value )
 			{
-				best = v;
-				choice = kind;
+				order.value = v;
+				order.kind = kind;
 			}
 		}
-		if( choice && production->queueCreateUnit( choice, production->requestUniqueUnitID() ) && (Int)player.getMoney()->countMoney() < KEEP )
-			return;
+		if( order.value < 1.0f ) // one of the army
+			most = std::max( most, order.value );
+		if( order.kind )
+			orders.push_back( order );
+	} );
+	std::stable_sort( orders.begin(), orders.end(), []( const Order &a, const Order &b ) { return a.value > b.value; } );
+	for( const Order &order : orders )
+	{
+		const Int left = player.getMoney()->countMoney() - keep;
+		// A factory with nothing good waits, so that the money goes to those that have
+		if( left < order.kind->calcCostToBuild( &player ) || (order.value < most * POOR && left < PLENTY) )
+			continue;
+		ProductionUpdateInterface *production = order.factory->getProductionUpdateInterface();
+		if( TheBuildAssistant->canMakeUnit( order.factory, order.kind ) == CANMAKE_OK )
+			production->queueCreateUnit( order.kind, production->requestUniqueUnitID() );
 	}
 }
 

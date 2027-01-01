@@ -61,6 +61,7 @@
 #include "Common/GameState.h"
 #include "Common/GameSpyMiscPreferences.h"
 #include "Common/GlobalData.h"
+#include "Common/MatchLog.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
@@ -77,6 +78,7 @@
 #include "GameLogic/VictoryConditions.h"
 #include "GameClient/Display.h"
 #include "GameClient/GUICallbacks.h"
+#include "GameClient/MessageBox.h"
 #include "GameClient/SaveLoadFeedback.h"
 #include "GameClient/WindowLayout.h"
 #include "GameClient/GameWindowManager.h"
@@ -285,6 +287,18 @@ void ScoreScreenEnableControls(Bool enable)
 	}
 }
 
+static Bool isShareButton = FALSE; // the button for the buddies, which are not there without the old online service, shares the log of the match
+
+static void shareMatch()
+{
+	buttonBuddies->winEnable(FALSE);
+	if (MatchLog_share())
+		MessageBoxOk(TheGameText->FETCH_OR_SUBSTITUTE("GUI:ShareMatch", L"SHARE MATCH"), TheGameText->FETCH_OR_SUBSTITUTE("GUI:ShareMatchDone",
+			L"The log of this match is now in the folder MatchLogs/Share. It has the orders and the numbers of the match, but no names and no addresses.\n\nNothing is sent by itself. If you want to help to improve the computer players, pass this file on."), nullptr);
+	else
+		MessageBoxOk(TheGameText->FETCH_OR_SUBSTITUTE("GUI:ShareMatch", L"SHARE MATCH"), TheGameText->FETCH_OR_SUBSTITUTE("GUI:ShareMatchFailed", L"The log of this match could not be saved."), nullptr);
+}
+
 extern Bool DontShowMainMenu; //KRIS
 Bool g_playMusic = FALSE;
 Bool ReplayWasPressed = FALSE;
@@ -404,6 +418,17 @@ void ScoreScreenInit( WindowLayout *layout, void *userData )
 		buttonSaveReplay->winHide(TRUE);
 	}
 
+#if defined(SAGE_USE_GAMESPY)
+	isShareButton = FALSE;
+#else
+	isShareButton = buttonBuddies && !TheGameLogic->isInReplayGame() && MatchLog_canShare();
+#endif
+	if (isShareButton)
+	{
+		GadgetButtonSetText(buttonBuddies, TheGameText->FETCH_OR_SUBSTITUTE("GUI:ShareMatch", L"SHARE MATCH"));
+		buttonBuddies->winHide(FALSE);
+		buttonBuddies->winEnable(TRUE);
+	}
 
 	// Make Sure the layout is visible
 	layout->hide( FALSE );
@@ -635,6 +660,8 @@ WindowMsgHandledType ScoreScreenSystem( GameWindow *window, UnsignedInt msg,
 			}
 			else if ( controlID == buttonBuddiesID )
 			{
+				if (isShareButton)
+					shareMatch();
 #if defined(SAGE_USE_GAMESPY)
 				GameSpyToggleOverlay( GSOVERLAY_BUDDY );
 #endif

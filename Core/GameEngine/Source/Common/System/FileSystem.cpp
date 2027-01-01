@@ -139,7 +139,8 @@ static const Char* getPathKeyPairEnd(const Char* path)
 }
 
 // Definitive Edition: Gameplay data must be identical on all computers. Loose files would override the archives and
-// differ per computer, so they are ignored for the INI data and the skirmish AI scripts.
+// differ per computer, so they are ignored for the INI data. The scripts of the computer players are a loose file in the original
+// game, they count as a part of the version when computers meet.
 static Bool isArchiveOnlyPath(const Char* path)
 {
 #if RTS_ZEROHOUR
@@ -147,18 +148,11 @@ static Bool isArchiveOnlyPath(const Char* path)
 		path += 2;
 
 	static const Char iniDir[] = "data\\ini";
-	static const Char aiScripts[] = "data\\scripts\\skirmishscripts.scb";
 
 	size_t i = 0;
 	while (iniDir[i] != 0 && toPathKeyChar(path[i]) == (UnsignedByte)iniDir[i])
 		++i;
-	if (iniDir[i] == 0 && (path[i] == 0 || isPathSeparator(path[i])))
-		return TRUE;
-
-	i = 0;
-	while (aiScripts[i] != 0 && toPathKeyChar(path[i]) == (UnsignedByte)aiScripts[i])
-		++i;
-	return aiScripts[i] == 0 && path[i] == 0;
+	return iniDir[i] == 0 && (path[i] == 0 || isPathSeparator(path[i]));
 #else
 	return FALSE;
 #endif
