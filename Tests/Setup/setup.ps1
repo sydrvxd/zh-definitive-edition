@@ -1,14 +1,14 @@
 # Installs, updates, damages and removes the game silently in a test folder and compares the results:
 # pwsh Tests/Setup/setup.ps1 -Setup <setup file> -Original <folder of the original game> -Work <empty test folder>
 # Never asks for administrator rights. One part makes the entry in "Apps" and the shortcut in the start menu and removes them again;
-# it is left out if the game is really installed for this user.
+# it is left out if the game is really installed for this user. Loading from the net is the matter of net.ps1.
 param([Parameter(Mandatory)][string]$Setup, [Parameter(Mandatory)][string]$Original, [Parameter(Mandatory)][string]$Work)
 $Setup = (Resolve-Path $Setup).Path; $Original = (Resolve-Path $Original).Path
 if ((Test-Path $Work) -and (Get-ChildItem $Work -Force)) { throw "$Work is not empty" }
 New-Item -ItemType Directory -Force $Work | Out-Null; $Work = (Resolve-Path $Work).Path
 $script:failed = 0; $script:passed = 0; $log = "$Work\setup.log"; $key = 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\ZHDefinitive'; $link = "$([Environment]::GetFolderPath('Programs'))\ZH Definitive Edition.lnk"
 function Test($name, $ok, $detail = '') { if ($ok) { $script:passed++; "ok      $name" } else { $script:failed++; "FAILED  $name $detail" } }
-function Run($file, $options) { $p = Start-Process $file -ArgumentList "/S /LOG=`"$log`" $options" -PassThru -WorkingDirectory $env:TEMP; if (-not $p.WaitForExit(180000)) { $p.Kill(); return -1 }; $p.ExitCode }
+function Run($file, $options) { $p = Start-Process $file -ArgumentList "/S /LOG=`"$log`" $options$(if ($file -notlike '*Uninstall.exe') { ' /OFFLINE' })" -PassThru -WorkingDirectory $env:TEMP; if (-not $p.WaitForExit(180000)) { $p.Kill(); return -1 }; $p.ExitCode }
 function Install($dir, $options = '/NOREG /NOLINK', $game = $Original, $file = $Setup) { Run $file "$options `"/GAME=$game`" `"/D=$dir`"" }
 function Tree($dir) { if (Test-Path -LiteralPath $dir) { Get-ChildItem -LiteralPath $dir -Recurse -File -Force | ForEach-Object { "$($_.FullName.Substring($dir.Length + 1)) $((Get-FileHash -LiteralPath $_.FullName).Hash)" } | Sort-Object } }
 function Gone($dir) { for ($i = 0; $i -lt 40 -and (Test-Path -LiteralPath $dir); $i++) { Start-Sleep -Milliseconds 250 }; -not (Test-Path -LiteralPath $dir) }

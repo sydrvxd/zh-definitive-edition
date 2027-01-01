@@ -5,7 +5,7 @@
 # The packs with models and pictures go into data files next to the setup, if they are in the folder. They contain parts and reworked pictures of the
 # original game. The rules of EA for mods (https://www.ea.com/games/command-and-conquer/news/modding-faq) allow that in a mod that costs nothing, but
 # no music, no logos of EA (Tools/Setup/nologos.py) and nothing of other mods. Packed blocks are kept in build/setup-cache, the first time takes long.
-param([Parameter(Mandatory)][string]$Stage, [string]$Out = "$PSScriptRoot\build\setup", [long]$PartSize = 1900000000, [int]$Threads = 12,
+param([Parameter(Mandatory)][string]$Stage, [string]$Out = "$PSScriptRoot\build\setup", [long]$PartSize = 1900000000, [int]$Threads = 12, [string]$From = 'https://github.com/sydrvxd/zh-definitive-edition/releases/download',
 	[string[]]$FFmpeg = @('F:\ZH-LAN-Build\vc\dl\ffmpeg-ffmpeg-n7.1.1.tar.gz', 'F:\ZH-LAN-Build\vc\vcpkg\ports\ffmpeg'))
 $ErrorActionPreference = 'Stop'
 $game = 'ZHDefinitive.exe', 'SDL3.dll', 'SDL3_image.dll', 'avcodec-61.dll', 'avformat-61.dll', 'avutil-59.dll', 'swresample-5.dll', 'swscale-8.dll', 'zlib1.dll',
@@ -84,7 +84,7 @@ $list = @('ZH Definitive Edition', "version $version", "number $number", "runtim
 $name = "ZH-Definitive-Edition-Setup-$version-$number"
 Add-Type -Path "$src\Pack.cs"; (Get-Process -Id $PID).PriorityClass = 'BelowNormal'
 $data = @($items | Where-Object Kind -eq 'P')
-[IO.File]::WriteAllLines("$work\Data.txt", [Packer]::Pack([string[]]$data.File, [string[]]$data.Path, $Out, $name, "$PSScriptRoot\build\setup-cache", $PartSize, $Threads))
+[IO.File]::WriteAllLines("$work\Data.txt", @("from $From/v$version-$number/") + [Packer]::Pack([string[]]$data.File, [string[]]$data.Path, $Out, $name, "$PSScriptRoot\build\setup-cache", $PartSize, $Threads))
 $resources = @("/resource:`"$work\Files.txt`",Files.txt", "/resource:`"$work\Data.txt`",Data.txt"); $n = 0
 foreach ($i in $items | Where-Object Kind -ne 'P') {
 	$gz = "$work\$((++$n)).gz"; $in = [IO.File]::OpenRead($i.File); $zip = [IO.Compression.GZipStream]::new([IO.File]::Create($gz), [IO.Compression.CompressionLevel]::Optimal)
@@ -95,6 +95,6 @@ Remove-Item $work -Recurse -Force
 $items | Format-Table Kind, Size, Path | Out-String -Width 120
 $source = "$Out\ZH-Definitive-Edition-Source-$version-$commit.zip"; git -C $PSScriptRoot archive --format=zip "--prefix=ZH-Definitive-Edition-$version/" -o $source $commit; if ($LASTEXITCODE) { throw 'git archive failed.' }
 Compress-Archive $FFmpeg "$Out\ZH-Definitive-Edition-FFmpeg-Source-7.1.1.zip" -Force
-$sums = Get-ChildItem $Out -File | Where-Object Name -ne 'SHA256.txt' | ForEach-Object { "$(Get-Sha $_.FullName)  $($_.Name)" }; Set-Content "$Out\SHA256.txt" $sums
+$sums = Get-ChildItem $Out -File | Where-Object Name -ne 'SHA256.txt' | ForEach-Object { "$(Get-Sha $_.FullName)  $($_.Name)" }; [IO.File]::WriteAllText("$Out\SHA256.txt", ($sums -join "`n") + "`n") # for sha256sum -c
 "$Out\$name.exe, version number $version-$number"
 Get-ChildItem $Out -File | ForEach-Object { "$($_.Name)  $([Math]::Round($_.Length / 1MB, 1)) MB" }

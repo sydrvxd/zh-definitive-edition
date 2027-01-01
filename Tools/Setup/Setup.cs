@@ -8,13 +8,17 @@
 //                /NOLINK /NOREG     no shortcuts, no entry in "Apps"
 //                /FW                with /S: also the firewall rule
 //                /RUNTIME           puts the Visual C++ runtime next to the game even if Windows has it
+//                /OFFLINE           loads nothing from the net, the data files have to lie next to the setup
+//                /FROM=address      other place of the data files, for tests
+//                /WAIT=seconds      how long to go on trying without a connection, default: 60
 // Uninstall.exe  /S                 without windows
 //                /CHECK             only checks the files and shows the version number
 //                /DELETEDATA        also moves saved games and settings to the recycle bin
 //                /DATA=folder       other place of the saved games, for tests; must have the name of the game
 // Both           /LOG=file  /LANG=de|en
 // Exit codes: see Exit.
-// The large packs lie in data files next to the setup (class Data). It only needs those with packs that are not installed yet.
+// The large packs are in data files (class Data). The setup takes them from its own folder or loads what is missing from the net (class Web).
+// It only needs the packs that are not installed yet, and it goes on where an interrupted download has stopped.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -24,6 +28,7 @@ using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
+using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -45,9 +50,9 @@ static class Exit {
 	public const int Folder = 6;          // the folder cannot be used; nothing was changed
 	public const int Damaged = 7;         // a file of this setup or of the installed game is damaged
 	public const int NotInstalled = 8;
-	public const int Cancelled = 9;       // window closed without doing anything
+	public const int Cancelled = 9;       // stopped by the user; the installed game was not changed
 	public const int Windows = 10;        // needs Windows 10 or later with 64 bit
-	public const int DataMissing = 11;    // a data file is not next to the setup; nothing was changed
+	public const int DataMissing = 11;    // data files are not next to the setup and cannot be loaded; the installed game was not changed
 }
 
 class SetupError : Exception {
@@ -100,6 +105,9 @@ static class Program {
 				case "/NOREG": o.Registry = false; break;
 				case "/FW": o.Firewall = true; break;
 				case "/RUNTIME": o.Runtime = true; break;
+				case "/OFFLINE": Web.Address = null; break;
+				case "/FROM": Web.Address = value; break;
+				case "/WAIT": Web.Patience = int.Parse(value, CultureInfo.InvariantCulture); break;
 #endif
 				default: throw new SetupError(Exit.Arguments, T("Unbekannte Angabe: ", "Unknown option: ") + a);
 			}
@@ -125,6 +133,10 @@ static class Program {
 			return code;
 		}
 	}
+
+	// The user may stop until the files are exchanged.
+	public static volatile bool CanCancel, Cancelled;
+	public static void CheckCancelled() { if (Cancelled) throw new SetupError(Exit.Cancelled, T("Angehalten. Das installierte Spiel ist unverändert.", "Stopped. The installed game is unchanged.")); }
 
 	public static string Megabytes(long size) { return size < 10L << 30 && size < 2000L << 20 ? (size >> 20) + " MB" : (size / 1e9).ToString("0.0", CultureInfo.GetCultureInfo(T("de", "en"))) + " GB"; }
 
@@ -409,6 +421,7 @@ static class Game {
 			return Hex(sha.Hash);
 		}
 	}
+	public static string Hash(byte[] data) { using (var sha = new SHA256Cng()) return Hex(sha.ComputeHash(data)); }
 	static string Hex(byte[] b) { return BitConverter.ToString(b).Replace("-", "").ToLowerInvariant(); }
 
 	// The program can only use names that its character set has. Returns null for other ones.
@@ -433,6 +446,13 @@ static class Game {
 
 	static void CheckNotRunning(string dir) {
 		if (InUse(Path.Combine(dir, Program.Exe))) throw new SetupError(Exit.Running, Program.T("ZH Definitive Edition läuft gerade. Bitte das Spiel beenden und es noch einmal versuchen.", "ZH Definitive Edition is running. Please close the game and try again."));
+	}
+
+	// What is loaded so far of a pack, with the beginning of its SHA-256, so that no later version goes on with it
+	static readonly Regex partName = new Regex(@"^Packs\\[^\\]+\.[0-9a-f]{8}\.part$", RegexOptions.IgnoreCase);
+	static List<string> Parts(string dir) {
+		string packs = Path.Combine(dir, "Packs"); if (!Directory.Exists(packs)) return new List<string>();
+		return new List<string>(Directory.GetFiles(packs, "*.part")).FindAll(delegate(string f) { return partName.IsMatch(f.Substring(dir.Length + 1)); });
 	}
 
 	static void Delete(string file) {
@@ -491,7 +511,8 @@ static class Game {
 		if (firewall || Firewall.IsAdmin()) Firewall.Remove(exe);
 		var files = new List<string> { Program.Ini };
 		foreach (Item i in list.Items) if (i.Kind != 'U') files.Add(i.Path);
-		foreach (string f in files) Delete(Path.Combine(dir, f));
+		foreach (string f in files) { Delete(Path.Combine(dir, f)); Delete(Path.Combine(dir, f) + ".new"); }
+		foreach (string f in Parts(dir)) Delete(f);
 		foreach (bool desktop in new[] { true, false }) if (File.Exists(LinkFile(desktop)) && Same(LinkTarget(LinkFile(desktop)), exe)) File.Delete(LinkFile(desktop));
 		if (Same(RegisteredDir(), dir)) Registry.CurrentUser.DeleteSubKey(AppsKey, false);
 		Delete(Path.Combine(dir, ListFile));
@@ -547,10 +568,33 @@ static class Game {
 		if (original != null) foreach (string o in new[] { original.Dir, original.Base })
 			if ((dir + "\\").StartsWith(o + "\\", StringComparison.OrdinalIgnoreCase)) return Program.T("Das ist der Ordner des Originalspiels. Es soll unverändert bleiben, bitte einen anderen Ordner wählen.", "This is the folder of the original game. It has to stay unchanged, please choose another folder.");
 		if (File.Exists(dir)) return Program.T("Das ist eine Datei, kein Ordner.", "This is a file, not a folder.");
-		if (Directory.Exists(dir) && Directory.GetFileSystemEntries(dir).Length > 0 && !File.Exists(Path.Combine(dir, Program.Exe)) && !File.Exists(Path.Combine(dir, ListFile)))
+		if (Directory.Exists(dir) && Directory.GetFileSystemEntries(dir).Length > 0 && !File.Exists(Path.Combine(dir, Program.Exe)) && !File.Exists(Path.Combine(dir, ListFile)) && !OnlyLeftovers(dir))
 			return Program.T("Dieser Ordner enthält schon andere Dateien. Bitte einen leeren oder neuen Ordner wählen.", "This folder already contains other files. Please choose an empty or new folder.");
 		return null;
 	}
+
+	// The folder of a first installation that was stopped, also by a power failure: nothing but parts of packs and unpacked files
+	static bool OnlyLeftovers(string dir) {
+		try {
+			List<string> parts = Parts(dir);
+			return Array.TrueForAll(Directory.GetFiles(dir, "*", SearchOption.AllDirectories), delegate(string f) {
+				return parts.Contains(f) || Payload.Items.Exists(delegate(Item i) { return Same(f, Path.Combine(dir, i.Path) + ".new"); }); });
+		} catch (UnauthorizedAccessException) { return false; }
+	}
+
+	static string PartFile(string dir, Item i) { return Path.Combine(dir, i.Path) + "." + i.Hash.Substring(0, 8) + ".part"; }
+
+	// How much has to be loaded for this folder, judged by the list of the installed version and the length of the parts
+	public static long LoadSize(string dir) {
+		FileList before = FileList.Installed(dir); long size = 0;
+		foreach (Item i in Payload.Items) if (Data.Has(i.Path) && (before == null || !before.Items.Exists(delegate(Item x) { return x.Path == i.Path && x.Hash == i.Hash; }))) {
+			var part = new FileInfo(PartFile(dir, i));
+			size += Data.LoadSize(i.Path, part.Exists ? Data.WholeBlocks(i.Path, part.Length) : 0);
+		}
+		return size;
+	}
+
+	[DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint state);
 
 	static bool WindowsHasRuntime() {
 		Version needed = new Version(Payload.Runtime + ".0");
@@ -573,18 +617,28 @@ static class Game {
 		using (FileStream f = File.Create(target)) using (var sha = new SHA256Cng()) {
 			Action<byte[], int> write = delegate(byte[] data, int n) { f.Write(data, 0, n); sha.TransformBlock(data, 0, n, null, 0); read(n); };
 			try {
-				if (Data.Has(item.Path)) Data.Extract(item.Path, write);
-				else using (Stream packed = Assembly.GetExecutingAssembly().GetManifestResourceStream(item.Path)) using (var zip = new GZipStream(packed, CompressionMode.Decompress)) {
+				using (Stream packed = Assembly.GetExecutingAssembly().GetManifestResourceStream(item.Path)) using (var zip = new GZipStream(packed, CompressionMode.Decompress)) {
 					var buffer = new byte[1 << 20];
 					for (int n; (n = zip.Read(buffer, 0, buffer.Length)) > 0; ) write(buffer, n);
 				}
 			} catch (InvalidDataException) { } // the hash is wrong then
 			sha.TransformFinalBlock(new byte[0], 0, 0); hash = Hex(sha.Hash);
 		}
-		if (hash != item.Hash) throw new SetupError(Exit.Damaged, Program.T("Das Setup ist beschädigt. Bitte neu kopieren oder herunterladen: ", "The setup is damaged. Please copy or download it again: ") + (Data.Has(item.Path) ? string.Join(", ", Data.FilesOf(new[] { item })) : Path.GetFileName(Application.ExecutablePath)));
+		if (hash != item.Hash) throw new SetupError(Exit.Damaged, Program.T("Das Setup ist beschädigt. Bitte neu kopieren oder herunterladen: ", "The setup is damaged. Please copy or download it again: ") + Path.GetFileName(Application.ExecutablePath));
+	}
+
+	// Every block is compared with its SHA-256 before it is written, so the file is right when the last one is there.
+	static void ExtractPack(Item item, string file, int first, Action<long> read) {
+		Directory.CreateDirectory(Path.GetDirectoryName(file));
+		using (var f = new FileStream(file, FileMode.Append, FileAccess.Write, FileShare.None, 1 << 16)) Data.Extract(item.Path, first, delegate(byte[] raw) { f.Write(raw, 0, raw.Length); read(raw.Length); });
 	}
 
 	public static CheckResult Install(Options o, Original original, string dir, Progress progress) {
+		SetThreadExecutionState(0x80000001); // the computer does not go to sleep during a long download
+		try { Program.CanCancel = true; return InstallFiles(o, original, dir, progress); } finally { Program.CanCancel = false; SetThreadExecutionState(0x80000000); }
+	}
+
+	static CheckResult InstallFiles(Options o, Original original, string dir, Progress progress) {
 		if (!Environment.Is64BitOperatingSystem || Environment.OSVersion.Version.Major < 10) throw new SetupError(Exit.Windows, Program.T("Das Spiel braucht Windows 10 oder neuer mit 64 Bit.", "The game needs Windows 10 or later with 64 bit."));
 		if (original == null) throw new SetupError(Exit.NoOriginal, Program.T("Zero Hour wurde nicht gefunden. Das Originalspiel muss auf diesem Computer installiert sein.", "Zero Hour was not found. The original game has to be installed on this computer."));
 		List<string> missing = original.Missing();
@@ -605,32 +659,48 @@ static class Game {
 		done = 0;
 		Program.Log("installing " + wanted.Count + " of " + list.Items.Count + " files, " + (total >> 20) + " MB");
 		List<string> gone = Data.Missing(wanted);
-		if (gone.Count > 0) throw new SetupError(Exit.DataMissing, Data.Explain(gone));
-		try { if (new DriveInfo(Path.GetPathRoot(dir)).AvailableFreeSpace < total + (50 << 20)) throw new SetupError(Exit.Folder, Program.T("Auf dem Laufwerk ist nicht genug Platz. Nötig: ", "Not enough space on the drive. Needed: ") + Program.Megabytes(total + (50 << 20))); } catch (ArgumentException) { } // network folder
+		if (gone.Count > 0 && Web.Address == null) throw new SetupError(Exit.DataMissing, Data.Explain(gone));
+		// Goes on where an interrupted download has stopped.
+		var first = new Dictionary<string, int>(); long present = 0, load = 0, parts = 0;
+		foreach (Item i in wanted) if (Data.Has(i.Path) && File.Exists(PartFile(dir, i))) parts += new FileInfo(PartFile(dir, i)).Length;
+		Action<long> looked = delegate(long n) { present += n; if (progress != null) progress(Program.T("Schon geladene Teile werden geprüft …", "Checking what is already downloaded …"), (int)Math.Min(100, present * 100 / parts)); };
+		foreach (Item i in wanted) if (Data.Has(i.Path)) { first[i.Path] = Data.KeepWholeBlocks(i.Path, PartFile(dir, i), looked); load += Data.LoadSize(i.Path, first[i.Path]); }
+		if (present > 0) Program.Log("already loaded: " + (present >> 20) + " MB");
+		if (load > 0) Program.Log("loading " + (load >> 20) + " MB from " + Web.Address);
+		long space = total - present + (50 << 20);
+		try { if (new DriveInfo(Path.GetPathRoot(dir)).AvailableFreeSpace < space) throw new SetupError(Exit.Folder, Program.T("Auf dem Laufwerk ist nicht genug Platz. Nötig: ", "Not enough space on the drive. Needed: ") + Program.Megabytes(space)); } catch (ArgumentException) { } // network folder
+		Web.Start(load, progress);
 
 		// First everything is unpacked next to the present files. Only when all is there and correct, the files are exchanged. If that
 		// fails, the old ones are put back. So there is never a mixture of two versions.
-		var names = new List<string>(); foreach (Item i in wanted) names.Add(i.Path);
+		var names = new List<string>(); var fresh = new Dictionary<string, string>();
+		foreach (Item i in wanted) { names.Add(i.Path); fresh[i.Path] = Data.Has(i.Path) ? PartFile(dir, i) : Path.Combine(dir, i.Path) + ".new"; }
 		var exchanged = new List<string>();
 		try {
-			Action<long> read = delegate(long n) { done += n; if (progress != null) progress(Program.T("Dateien werden kopiert …", "Copying files …"), (int)Math.Min(100, done * 100 / total)); };
-			foreach (Item i in wanted) Extract(i, Path.Combine(dir, i.Path) + ".new", read);
+			Action<long> read = delegate(long n) { done += n; if (progress != null && load == 0) progress(Program.T("Dateien werden kopiert …", "Copying files …"), (int)Math.Min(100, done * 100 / total)); };
+			foreach (Item i in wanted) { Program.CheckCancelled(); if (Data.Has(i.Path)) ExtractPack(i, fresh[i.Path], first[i.Path], read); else Extract(i, fresh[i.Path], read); }
+			Program.CheckCancelled(); Program.CanCancel = false;
 			foreach (string n in names) if (InUse(Path.Combine(dir, n))) throw new SetupError(Exit.Running, Program.T("Diese Datei wird gerade benutzt: ", "This file is in use: ") + n);
 			foreach (string n in names) {
 				string f = Path.Combine(dir, n);
-				Delete(f + ".old"); exchanged.Add(f);
+				Delete(f + ".old"); exchanged.Add(n);
 				if (File.Exists(f)) File.Move(f, f + ".old");
-				File.Move(f + ".new", f);
+				File.Move(fresh[n], f);
 			}
 		} catch (Exception e) {
 			Program.Log("undoing: " + e.Message);
-			foreach (string f in exchanged) try { if (!File.Exists(f + ".new")) Delete(f); if (File.Exists(f + ".old")) File.Move(f + ".old", f); } catch (Exception x) { Program.Log(f + ": " + x.Message); }
-			foreach (string n in names) try { Delete(Path.Combine(dir, n) + ".new"); } catch (Exception) { }
+			foreach (string n in exchanged) try {
+				string f = Path.Combine(dir, n);
+				if (!File.Exists(fresh[n]) && File.Exists(f)) File.Move(f, fresh[n]);
+				if (File.Exists(f + ".old")) File.Move(f + ".old", f);
+			} catch (Exception x) { Program.Log(n + ": " + x.Message); }
+			foreach (string n in names) try { if (load == 0 || !Data.Has(n) || File.Exists(fresh[n]) && new FileInfo(fresh[n]).Length == 0) Delete(fresh[n]); } catch (Exception) { } // what was loaded stays for the next time
 			if (Directory.Exists(dir)) DeleteEmptyFolders(dir, names);
 			if (e is UnauthorizedAccessException) throw new SetupError(Exit.Folder, Program.T("In diesen Ordner darf nicht geschrieben werden. Bitte einen anderen Ordner wählen.\r\n", "Writing to this folder is not allowed. Please choose another folder.\r\n") + dir);
 			throw;
 		}
-		foreach (string f in exchanged) Delete(f + ".old");
+		foreach (string n in exchanged) Delete(Path.Combine(dir, n) + ".old");
+		foreach (string f in Parts(dir)) Delete(f);
 		if (before != null) foreach (Item i in before.Items) {
 			if (list.Items.Exists(delegate(Item x) { return string.Equals(x.Path, i.Path, StringComparison.OrdinalIgnoreCase); }) || !File.Exists(Path.Combine(dir, i.Path))) continue;
 			if (i.Kind == 'P' && packs == 0) list.Items.Add(i); // they stay when a setup with the program only follows
@@ -666,10 +736,10 @@ static class Game {
 #if !UNINSTALLER
 // ---------------------------------------------------------------------------------------------------------------- data files
 
-// Windows does not start programs of more than 4 GB, so the large packs lie in files next to the setup. setup.ps1 makes them with Pack.cs:
+// Windows does not start programs of more than 4 GB, so the large packs are in files of their own. setup.ps1 makes them with Pack.cs:
 // blocks of 64 MB, packed with LZMS, which is part of Windows. The list of the blocks is in the setup, so old and new files cannot be mixed.
 static class Data {
-	class Block { public int Part, Packed, Raw; public long Offset; }
+	class Block { public int Part, Packed, Raw; public long Offset; public string PackedHash, Hash; }
 
 	static readonly List<KeyValuePair<string, long>> parts = new List<KeyValuePair<string, long>>();
 	static readonly Dictionary<string, List<Block>> files = new Dictionary<string, List<Block>>();
@@ -678,10 +748,11 @@ static class Data {
 		using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Data.txt")) using (var reader = new StreamReader(s, Encoding.UTF8)) {
 			List<Block> blocks = null;
 			for (string line; (line = reader.ReadLine()) != null; ) {
-				string[] p = line.Split(new[] { ' ' }, line.StartsWith("part ") ? 3 : line.StartsWith("file ") ? 2 : 5);
-				if (p[0] == "part") parts.Add(new KeyValuePair<string, long>(p[2], long.Parse(p[1], CultureInfo.InvariantCulture)));
+				string[] p = line.Split(new[] { ' ' }, line.StartsWith("part ") ? 3 : line.StartsWith("file ") || line.StartsWith("from ") ? 2 : 7);
+				if (p[0] == "from") Web.Standard = p[1];
+				else if (p[0] == "part") parts.Add(new KeyValuePair<string, long>(p[2], long.Parse(p[1], CultureInfo.InvariantCulture)));
 				else if (p[0] == "file") files.Add(p[1], blocks = new List<Block>());
-				else if (p[0] == "block") blocks.Add(new Block { Part = int.Parse(p[1], CultureInfo.InvariantCulture), Offset = long.Parse(p[2], CultureInfo.InvariantCulture), Packed = int.Parse(p[3], CultureInfo.InvariantCulture), Raw = int.Parse(p[4], CultureInfo.InvariantCulture) });
+				else if (p[0] == "block") blocks.Add(new Block { Part = int.Parse(p[1], CultureInfo.InvariantCulture), Offset = long.Parse(p[2], CultureInfo.InvariantCulture), Packed = int.Parse(p[3], CultureInfo.InvariantCulture), Raw = int.Parse(p[4], CultureInfo.InvariantCulture), PackedHash = p[5], Hash = p[6] });
 			}
 		}
 	}
@@ -699,11 +770,35 @@ static class Data {
 
 	// Those of them that are not next to the setup or not complete
 	public static List<string> Missing(IEnumerable<Item> items) {
-		return FilesOf(items).FindAll(delegate(string name) {
-			int part = parts.FindIndex(delegate(KeyValuePair<string, long> p) { return p.Key == name; }); var file = new FileInfo(PathOf(part));
-			return !file.Exists || file.Length != parts[part].Value;
-		});
+		return FilesOf(items).FindAll(delegate(string name) { return !IsHere(parts.FindIndex(delegate(KeyValuePair<string, long> p) { return p.Key == name; })); });
 	}
+	static bool IsHere(int part) { var file = new FileInfo(PathOf(part)); return file.Exists && file.Length == parts[part].Value; }
+
+	// How much has to be loaded of a pack if the first blocks are already there
+	public static long LoadSize(string path, int first) {
+		long size = 0; var here = new Dictionary<int, bool>();
+		for (int i = first; i < files[path].Count; i++) { Block b = files[path][i]; if (!here.ContainsKey(b.Part)) here[b.Part] = IsHere(b.Part); if (!here[b.Part]) size += b.Packed; }
+		return size;
+	}
+	public static int WholeBlocks(string path, long length) { int n = 0; foreach (Block b in files[path]) { if ((length -= b.Raw) < 0) break; n++; } return n; }
+
+	// Cuts the file behind its last correct block and returns how many there are. After a power failure the end may be wrong.
+	public static int KeepWholeBlocks(string path, string file, Action<long> read) {
+		if (!File.Exists(file)) return 0;
+		int count = 0; long good = 0;
+		using (var f = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) {
+			foreach (Block b in files[path]) {
+				Program.CheckCancelled();
+				if (good + b.Raw > f.Length) break;
+				var raw = new byte[b.Raw]; Fill(f, raw);
+				if (Game.Hash(raw) != b.Hash) break;
+				count++; good += b.Raw; read(b.Raw);
+			}
+			f.SetLength(good);
+		}
+		return count;
+	}
+	static void Fill(Stream s, byte[] data) { for (int at = 0, n; at < data.Length; at += n) if ((n = s.Read(data, at, data.Length - at)) == 0) throw new InvalidDataException(); }
 
 	public static string ShortNames(List<string> names) { return Program.T("Teil\u00A0", "part\u00A0") + string.Join(", ", names.ConvertAll(delegate(string n) { return n.Substring(n.LastIndexOf('-') + 1).Replace(".bin", ""); })); }
 
@@ -715,32 +810,170 @@ static class Data {
 	[DllImport("cabinet.dll", SetLastError = true)] static extern bool Decompress(IntPtr handle, byte[] packed, IntPtr packedSize, byte[] raw, IntPtr rawSize, out IntPtr size);
 	[DllImport("cabinet.dll")] static extern bool CloseDecompressor(IntPtr handle);
 
-	static byte[] Unpack(Block b) {
-		var packed = new byte[b.Packed]; var raw = new byte[b.Raw];
-		using (var f = new FileStream(PathOf(b.Part), FileMode.Open, FileAccess.Read, FileShare.Read)) {
-			f.Position = b.Offset;
-			for (int at = 0, n; at < packed.Length; at += n) if ((n = f.Read(packed, at, packed.Length - at)) == 0) throw new InvalidDataException();
+	// From the folder of the setup, otherwise from the net. A damaged block of a file in the folder is loaded as well.
+	static byte[] Get(Block b) {
+		string name = parts[b.Part].Key;
+		if (IsHere(b.Part)) {
+			var packed = new byte[b.Packed];
+			using (var f = new FileStream(PathOf(b.Part), FileMode.Open, FileAccess.Read, FileShare.Read)) { f.Position = b.Offset; Fill(f, packed); }
+			if (Game.Hash(packed) == b.PackedHash) return packed;
+			Program.Log("damaged at " + b.Offset + ": " + name);
+			if (Web.Address == null) throw new SetupError(Exit.Damaged, Program.T("Das Setup ist beschädigt. Bitte neu kopieren oder herunterladen: ", "The setup is damaged. Please copy or download it again: ") + name);
+			Web.Expect(b.Packed);
 		}
-		IntPtr handle, size;
+		return Web.Load(name, b.Offset, b.Packed, b.PackedHash);
+	}
+
+	static byte[] Unpack(Block b) {
+		Program.CheckCancelled();
+		byte[] packed = Get(b); var raw = new byte[b.Raw]; IntPtr handle, size;
 		if (!CreateDecompressor(5, IntPtr.Zero, out handle)) throw new Win32Exception();
 		try { if (!Decompress(handle, packed, (IntPtr)packed.Length, raw, (IntPtr)raw.Length, out size) || (long)size != raw.Length) throw new InvalidDataException(); }
 		finally { CloseDecompressor(handle); }
+		if (Game.Hash(raw) != b.Hash) throw new InvalidDataException();
 		return raw;
 	}
 
-	// Several blocks are unpacked at the same time and written in their order
-	public static void Extract(string path, Action<byte[], int> write) {
+	// Several blocks are loaded and unpacked at the same time and written in their order
+	public static void Extract(string path, int first, Action<byte[]> write) {
 		var waiting = new Queue<Task<byte[]>>(); int threads = Math.Max(1, Math.Min(4, Environment.ProcessorCount - 1));
 		try {
-			foreach (Block b in files[path]) {
-				Block block = b;
-				if (waiting.Count == threads) { byte[] raw = waiting.Dequeue().GetAwaiter().GetResult(); write(raw, raw.Length); }
+			for (int i = first; i < files[path].Count; i++) {
+				Block block = files[path][i];
+				if (waiting.Count == threads) write(waiting.Dequeue().GetAwaiter().GetResult());
 				waiting.Enqueue(Task.Run(delegate { return Unpack(block); }));
 			}
-			while (waiting.Count > 0) { byte[] raw = waiting.Dequeue().GetAwaiter().GetResult(); write(raw, raw.Length); }
+			while (waiting.Count > 0) write(waiting.Dequeue().GetAwaiter().GetResult());
+		} catch (Exception) { Web.Stop(); throw;
 		} finally {
 			foreach (Task<byte[]> t in waiting) try { t.Wait(); } catch (AggregateException) { } // after an error none of them may still read
 		}
+	}
+}
+
+// ---------------------------------------------------------------------------------------------------------------- download
+
+// Loads single blocks of the data files from the place where the version is published. It only asks for these files and sends nothing about the
+// player or the computer. What arrives is compared with the SHA-256 in the setup, so it does not matter which server it comes from.
+static class Web {
+	public static string Standard;       // address of the published version, from Data.txt
+	public static int Patience = 60;     // seconds without a connection
+	static string address; static bool chosen;
+	public static string Address { // ends with a slash, null: nothing is loaded
+		get { Data.Has(""); return chosen ? address : Standard; } // Data reads the list first
+		set { chosen = true; address = value == null ? null : value.TrimEnd('/') + "/"; }
+	}
+
+	static readonly object gate = new object();
+	static readonly Dictionary<string, string> places = new Dictionary<string, string>(); // where the server has sent us for a file
+	static readonly List<HttpWebRequest> running = new List<HttpWebRequest>();
+	static readonly Queue<KeyValuePair<long, long>> history = new Queue<KeyValuePair<long, long>>();
+	static readonly Stopwatch clock = Stopwatch.StartNew();
+	static long loaded, expected, shown; static bool stopped, waiting;
+	static Progress progress;
+
+	public static void Start(long size, Progress show) {
+		ServicePointManager.DefaultConnectionLimit = 8; ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+		lock (gate) { loaded = 0; expected = size; shown = -1000; stopped = waiting = false; history.Clear(); progress = size > 0 ? show : null; }
+		if (size > 0) Show(true);
+	}
+	public static void Expect(int size) { lock (gate) expected += size; }
+
+	// Ends all connections, after an error or when the user stops.
+	public static void Stop() {
+		HttpWebRequest[] all; lock (gate) { stopped = true; all = running.ToArray(); }
+		foreach (HttpWebRequest r in all) r.Abort();
+	}
+
+	static void Count(long n) { lock (gate) { loaded += n; if (n > 0) waiting = false; } Show(false); }
+
+	static void Show(bool now) {
+		string text; int percent; Progress show;
+		lock (gate) {
+			long time = clock.ElapsedMilliseconds; if (progress == null || !now && time - shown < 250) return;
+			shown = time; show = progress; history.Enqueue(new KeyValuePair<long, long>(time, loaded));
+			while (history.Count > 2 && time - history.Peek().Key > 15000) history.Dequeue();
+			long span = time - history.Peek().Key, speed = span > 2000 ? (loaded - history.Peek().Value) * 1000 / span : 0;
+			text = Program.Megabytes(loaded) + Program.T(" von ", " of ") + Program.Megabytes(expected) + Program.T(" geladen", " downloaded");
+			if (waiting) text += Program.T(", keine Verbindung, neuer Versuch …", ", no connection, trying again …");
+			else if (speed > 0) text += ", " + (speed / 1e6).ToString(speed < 10000000 ? "0.0" : "0", CultureInfo.GetCultureInfo(Program.T("de", "en"))) + " MB/s" + Left((expected - loaded) / speed);
+			percent = (int)Math.Max(0, Math.Min(100, loaded * 100 / Math.Max(1, expected)));
+		}
+		show(text, percent);
+	}
+	static string Left(long seconds) {
+		long minutes = (seconds + 30) / 60;
+		if (minutes < 1) return Program.T(", gleich fertig", ", almost done");
+		if (minutes < 2) return Program.T(", noch etwa eine Minute", ", about one minute left");
+		return minutes < 100 ? Program.T(", noch etwa " + minutes + " Minuten", ", about " + minutes + " minutes left") : Program.T(", noch etwa " + (minutes + 30) / 60 + " Stunden", ", about " + (minutes + 30) / 60 + " hours left");
+	}
+
+	static void CheckStopped() { Program.CheckCancelled(); lock (gate) if (stopped) throw new OperationCanceledException(); }
+
+	// A block of a file. Goes on after an interruption and tries again for a while.
+	public static byte[] Load(string name, long offset, int size, string hash) {
+		var data = new byte[size]; int at = 0, failed = 0, wrong = 0;
+		for (;;) {
+			CheckStopped();
+			int before = at; string reason; bool gone = false;
+			try {
+				Read(name, offset, data, ref at);
+				if (Game.Hash(data) == hash) return data;
+				reason = "wrong content"; Count(-size); at = before = 0;
+				if (++wrong == 3) throw new SetupError(Exit.Damaged, Program.T("Die Datei kommt nicht richtig an. Bitte später noch einmal versuchen: ", "The file does not arrive correctly. Please try again later: ") + name);
+			} catch (WebException e) {
+				var answer = e.Response as HttpWebResponse; reason = e.Message; gone = answer != null && answer.StatusCode == HttpStatusCode.NotFound;
+			} catch (IOException e) { reason = e.Message; }
+			CheckStopped();
+			if (at > before) failed = 0;
+			Program.Log("download of " + name + " at " + (offset + at) + ": " + reason);
+			if (gone && failed > 0) throw new SetupError(Exit.DataMissing, Program.T("Diese Version wird nicht mehr zum Herunterladen angeboten. Die neueste gibt es auf https://zh-definitive.de\r\n\r\nNicht gefunden: ", "This version is no longer offered for download. The newest one is at https://zh-definitive.de\r\n\r\nNot found: ") + Address + name);
+			if (failed == 6) throw new SetupError(Exit.DataMissing, Program.T("Die Dateien des Spiels lassen sich gerade nicht herunterladen. Bitte die Internetverbindung prüfen und es noch einmal versuchen. Was schon geladen ist, bleibt erhalten.\r\n\r\nOhne Internet: Die Datenteile (…-Data-1.bin und so weiter) in denselben Ordner wie das Setup legen.\r\n\r\n", "The files of the game cannot be downloaded at the moment. Please check the internet connection and try again. What is already downloaded is kept.\r\n\r\nWithout internet: put the data files (…-Data-1.bin and so on) into the same folder as the setup.\r\n\r\n") + reason);
+			if (failed > 0) { lock (gate) waiting = true; Show(true); }
+			for (int wait = Patience * 1000 / 60 << failed++; wait > 0; wait -= 200) { CheckStopped(); Thread.Sleep(Math.Min(wait, 200)); }
+		}
+	}
+
+	static HttpWebResponse Ask(string url, long from, long to, out HttpWebRequest request) {
+		var r = request = (HttpWebRequest)WebRequest.Create(url);
+		r.AllowAutoRedirect = false; r.UserAgent = "ZH-Definitive-Edition-Setup"; r.Timeout = r.ReadWriteTimeout = 30000; r.AddRange(from, to);
+		lock (gate) { if (stopped) throw new OperationCanceledException(); running.Add(r); }
+		return (HttpWebResponse)r.GetResponse();
+	}
+	static void Close(HttpWebRequest r) { if (r == null) return; lock (gate) running.Remove(r); r.Abort(); } // without reading the rest
+
+	// GitHub sends the setup on to another server, with an address that is valid for some minutes.
+	static string Find(string name) {
+		string url = Address + Uri.EscapeDataString(name);
+		for (int i = 0; i < 6; i++) {
+			HttpWebRequest r = null;
+			try {
+				using (HttpWebResponse answer = Ask(url, 0, 0, out r)) {
+					int code = (int)answer.StatusCode; string next = answer.Headers["Location"];
+					if (code < 300 || code > 399 || next == null) return url;
+					next = new Uri(new Uri(url), next).AbsoluteUri;
+					if (url.StartsWith("https:") && !next.StartsWith("https:")) throw new IOException("sent on to " + next);
+					url = next;
+				}
+			} finally { Close(r); }
+		}
+		throw new IOException("sent on too often");
+	}
+
+	static void Read(string name, long offset, byte[] data, ref int at) {
+		string url; lock (gate) places.TryGetValue(name, out url);
+		if (url == null) { url = Find(name); lock (gate) places[name] = url; }
+		HttpWebRequest r = null;
+		try {
+			using (HttpWebResponse answer = Ask(url, offset + at, offset + data.Length - 1, out r)) {
+				if (answer.StatusCode != HttpStatusCode.PartialContent || !(answer.Headers["Content-Range"] ?? "").StartsWith("bytes " + (offset + at) + "-")) throw new IOException("the server does not send parts of files: " + (int)answer.StatusCode);
+				using (Stream s = answer.GetResponseStream()) while (at < data.Length) {
+					int n = s.Read(data, at, Math.Min(1 << 16, data.Length - at)); if (n == 0) throw new IOException("the connection was closed");
+					at += n; Count(n);
+				}
+			}
+		} catch (Exception) { lock (gate) places.Remove(name); throw; }
+		finally { Close(r); }
 	}
 }
 #endif
@@ -807,7 +1040,7 @@ class SetupWindow : Form {
 	readonly ToolTip tip = new ToolTip();
 	Action onMain, onSide;
 	Image banner;
-	bool busy;
+	bool busy, closing;
 
 	static string T(string german, string english) { return Program.T(german, english); }
 
@@ -855,7 +1088,7 @@ class SetupWindow : Form {
 	}
 
 	protected override void OnFormClosing(FormClosingEventArgs e) {
-		if (busy && e.CloseReason == CloseReason.UserClosing) e.Cancel = true;
+		if (busy && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; if (Program.CanCancel) { closing = true; Cancel(); } }
 		base.OnFormClosing(e);
 	}
 
@@ -864,7 +1097,7 @@ class SetupWindow : Form {
 		foreach (Control c in new List<Control>(Cast(page.Controls))) c.Dispose();
 		page.Controls.Clear();
 		main.Text = mainText ?? ""; main.Visible = mainText != null; main.Enabled = true; onMain = mainAction;
-		side.Text = sideText ?? ""; side.Visible = sideText != null; onSide = sideAction;
+		side.Text = sideText ?? ""; side.Visible = sideText != null; side.Enabled = true; onSide = sideAction;
 		AcceptButton = mainText == null ? null : main;
 		ActiveControl = mainText == null ? null : main;
 	}
@@ -879,9 +1112,17 @@ class SetupWindow : Form {
 		return Put(t, Left0, y, Wide, h);
 	}
 
+	// Stops the step that is running, as long as nothing of the installed game has been changed.
+	void Cancel() {
+		side.Enabled = false; Program.Cancelled = true;
+#if !UNINSTALLER
+		ThreadPool.QueueUserWorkItem(delegate { Web.Stop(); });
+#endif
+	}
+
 	// Runs a longer step beside the window and shows how far it is.
 	void Work(string title, Func<Progress, object> step, Action<object> then) {
-		NewPage(null, null, null, null); Title(title);
+		NewPage(null, null, T("Anhalten", "Stop"), Cancel); Title(title); side.Visible = false; Program.Cancelled = closing = false;
 		Label what = Write(T("Einen Moment …", "One moment …"), 66, 22); what.ForeColor = Quiet;
 		var gauge = Put(new ProgressBar { Maximum = 100 }, Left0, 94, Wide, 14);
 		busy = true; int last = -1; string lastText = null;
@@ -891,10 +1132,10 @@ class SetupWindow : Form {
 				result = step(delegate(string text, int percent) {
 					if (percent == last && text == lastText) return;
 					last = percent; lastText = text;
-					BeginInvoke((Action)delegate { if (what.IsDisposed) return; what.Text = text; gauge.Value = percent; });
+					BeginInvoke((Action)delegate { if (what.IsDisposed) return; what.Text = text; gauge.Value = percent; side.Visible = Program.CanCancel; });
 				});
 			} catch (Exception e) { error = e; }
-			BeginInvoke((Action)delegate { busy = false; if (error != null) Failed(error); else then(result); });
+			BeginInvoke((Action)delegate { busy = false; if (error != null) Failed(error); else then(result); if (closing && error != null) Close(); });
 		}) { IsBackground = true };
 		thread.SetApartmentState(ApartmentState.STA); // for the shortcuts
 		thread.Start();
@@ -904,6 +1145,16 @@ class SetupWindow : Form {
 		var known = e as SetupError; Code = known != null ? known.Code : Exit.Failed;
 		Program.Log(known != null ? known.Message : e.ToString());
 		NewPage(T("Schließen", "Close"), Close, T("Zurück", "Back"), FirstPage);
+#if !UNINSTALLER
+		if (Code == Exit.Cancelled) {
+			long rest = Game.LoadSize(dir); main.Text = T("Fortsetzen", "Continue"); onMain = Install; side.Text = T("Schließen", "Close"); onSide = Close;
+			Title(T("Angehalten", "Stopped"));
+			Write(T("Was schon geladen ist, bleibt erhalten. Es fehlen noch ", "What is already downloaded is kept. Still to download: ") + Program.Megabytes(rest) + T(". Weiter geht es jetzt gleich oder beim nächsten Start des Setups.", ". Go on now or the next time you start the setup."), 60, 44);
+			Write(T("Wer das Spiel doch nicht installieren möchte, kann diesen Ordner einfach löschen:", "If you do not want to install the game after all, just delete this folder:"), 118, 22).Visible = FileList.Installed(dir) == null;
+			Write(dir, 142, 22).Visible = FileList.Installed(dir) == null;
+			return;
+		}
+#endif
 		Title(T("Das hat nicht geklappt", "That did not work"));
 		List(new[] { e.Message.Replace("\r\n", "\n").Replace("\n", "\r\n") }, 60, 190);
 		Write(T("Protokoll: ", "Log: ") + Program.LogFile, 262, 36).ForeColor = Quiet;
@@ -980,7 +1231,7 @@ class SetupWindow : Form {
 		if (dir == null) dir = Game.TargetDir(options.Dir);
 		note.Text = "Version " + Game.Payload.Name;
 		List<string> missing = original == null ? null : original.Missing(); string problem = Game.FolderProblem(dir, original);
-		if (problem == null && FileList.Installed(dir) == null && Data.Missing(Game.Payload.Items).Count > 0) problem = T("Im Ordner des Setups fehlen Dateien oder sie sind nicht vollständig heruntergeladen: ", "Files are missing in the folder of the setup or not completely downloaded: ") + Data.ShortNames(Data.Missing(Game.Payload.Items));
+		if (problem == null && Web.Address == null && FileList.Installed(dir) == null && Data.Missing(Game.Payload.Items).Count > 0) problem = T("Im Ordner des Setups fehlen Dateien oder sie sind nicht vollständig heruntergeladen: ", "Files are missing in the folder of the setup or not completely downloaded: ") + Data.ShortNames(Data.Missing(Game.Payload.Items));
 		NewPage(T("Installieren", "Install"), Install, T("Abbrechen", "Cancel"), Close);
 		main.Enabled = missing != null && missing.Count == 0 && problem == null;
 		Title(T("ZH Definitive Edition installieren", "Install ZH Definitive Edition"));
@@ -1008,9 +1259,10 @@ class SetupWindow : Form {
 			dir = Game.TargetDir(ours || Directory.GetFileSystemEntries(chosen).Length == 0 && chosen.Length > 3 ? chosen : Path.Combine(chosen, Program.Name));
 			FirstPage();
 		});
-		FileList before = problem != null ? null : FileList.Installed(dir); long size = 0; foreach (Item i in Game.Payload.Items) size += i.Size;
+		FileList before = problem != null ? null : FileList.Installed(dir); long size = 0, load = problem != null || Web.Address == null ? 0 : Game.LoadSize(dir); foreach (Item i in Game.Payload.Items) size += i.Size;
 		if (problem != null) Status(problem, 219, true);
-		else if (before != null) Status(T("Ersetzt die Version ", "Replaces version ") + before.Name + T(". Spielstände bleiben erhalten.", ". Saved games are kept."), 219, false);
+		else if (before != null) Status(T("Ersetzt die Version ", "Replaces version ") + before.Name + T(". Spielstände bleiben erhalten.", ". Saved games are kept.") + (load > 0 ? T(" Lädt " + Program.Megabytes(load) + " aus dem Internet.", " Downloads " + Program.Megabytes(load) + " from the internet.") : ""), 219, false);
+		else if (load > 0) Status(T("Lädt " + Program.Megabytes(load) + " aus dem Internet und braucht " + Program.Megabytes(size) + " Platz. Administratorrechte sind nicht nötig.", "Downloads " + Program.Megabytes(load) + " from the internet and needs " + Program.Megabytes(size) + " of space. No administrator rights needed."), 219, false);
 		else Status(Program.Megabytes(size) + T(", ohne Administratorrechte.", ", no administrator rights needed."), 219, false);
 
 		var link = Put(new CheckBox { Text = T("Verknüpfung auf dem Desktop", "Shortcut on the desktop"), Checked = desktop }, Left0, 260, Wide, 24); link.CheckedChanged += delegate { desktop = link.Checked; };

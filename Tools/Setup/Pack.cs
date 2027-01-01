@@ -1,6 +1,6 @@
 // Packs the large packs of a version into the data files that lie next to the setup, used by setup.ps1. Setup.cs reads them (class Data).
 // Blocks of 64 MB, each one packed with LZMS, which is part of Windows since version 8. Packed blocks are kept in the folder cache, so only
-// what has changed since the last time takes long.
+// what has changed since the last time takes long. Blocks that no setup has used for 30 days are deleted.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -29,30 +29,31 @@ public static class Packer {
 		} finally { CloseCompressor(handle); }
 	}
 
-	static byte[] FromCache(byte[] raw, string cache, HashSet<string> used) {
-		string file = Path.Combine(cache, Convert.ToHexString(SHA256.HashData(raw)) + ".lzms");
+	static (byte[], string) FromCache(byte[] raw, string cache, HashSet<string> used) {
+		string hash = Convert.ToHexString(SHA256.HashData(raw)), file = Path.Combine(cache, hash + ".lzms");
 		lock (used) used.Add(file);
-		if (File.Exists(file)) return File.ReadAllBytes(file);
+		if (File.Exists(file)) { File.SetLastWriteTimeUtc(file, DateTime.UtcNow); return (File.ReadAllBytes(file), hash.ToLowerInvariant()); }
 		byte[] packed = PackBlock(raw);
 		string temporary = file + "." + Guid.NewGuid().ToString("N"); // never half a file under the right name
 		File.WriteAllBytes(temporary, packed);
 		File.Move(temporary, file, true);
-		return packed;
+		return (packed, hash.ToLowerInvariant());
 	}
 
-	// Returns the list for the setup: "part <size> <name>", "file <path>" and below it its "block <part> <offset> <packed size> <size>".
+	// Returns the list for the setup: "part <size> <name>", "file <path>" and below it its
+	// "block <part> <offset> <packed size> <size> <SHA-256 packed> <SHA-256>".
 	public static string[] Pack(string[] files, string[] paths, string folder, string name, string cache, long partSize, int threads) {
 		var parts = new List<string>(); var index = new List<string>(); var used = new HashSet<string>();
-		var waiting = new Queue<(string Path, int Raw, Task<byte[]> Packed)>();
+		var waiting = new Queue<(string Path, int Raw, Task<(byte[], string)> Packed)>();
 		FileStream part = null; string last = null;
 		void ClosePart() { if (part == null) return; parts.Add("part " + part.Length + " " + Path.GetFileName(part.Name)); part.Dispose(); part = null; }
 		void Write() {
-			var (path, raw, task) = waiting.Dequeue(); byte[] packed = task.GetAwaiter().GetResult();
+			var (path, raw, task) = waiting.Dequeue(); var (packed, hash) = task.GetAwaiter().GetResult();
 			if (part != null && part.Length + packed.Length > partSize) ClosePart();
 			part ??= File.Create(Path.Combine(folder, name + "-Data-" + (parts.Count + 1) + ".bin"));
 			if (path != last) index.Add("file " + path);
 			last = path;
-			index.Add("block " + parts.Count + " " + part.Length + " " + packed.Length + " " + raw);
+			index.Add("block " + parts.Count + " " + part.Length + " " + packed.Length + " " + raw + " " + Convert.ToHexString(SHA256.HashData(packed)).ToLowerInvariant() + " " + hash);
 			part.Write(packed, 0, packed.Length);
 		}
 		Directory.CreateDirectory(cache);
@@ -65,7 +66,7 @@ public static class Packer {
 		}
 		while (waiting.Count > 0) Write();
 		ClosePart();
-		foreach (string f in Directory.GetFiles(cache)) if (!used.Contains(f)) File.Delete(f);
+		foreach (string f in Directory.GetFiles(cache)) if (!used.Contains(f) && File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddDays(-30)) File.Delete(f);
 		parts.AddRange(index);
 		return parts.ToArray();
 	}
