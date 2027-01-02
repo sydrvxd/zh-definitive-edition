@@ -3532,6 +3532,7 @@ void AIPlayer::crc( Xfer *xfer )
 	* 6: Maverick leads its army itself, its old tactics are gone; without a strategy nothing is stored.
 	* 7: Maverick builds its base itself.
 	* 8: Maverick leads helicopters.
+	* 9: Maverick prefers heroes and promoted units as targets.
 	* 1: Reset back to 1 with major save file changes.
 */
 // ------------------------------------------------------------------------------------------------
@@ -3539,7 +3540,7 @@ void AIPlayer::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 8;
+	XferVersion currentVersion = 9;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 

@@ -356,6 +356,7 @@ bool ShowMenus_update(UnsignedInt milliseconds, const char* map)
 		{ "match", 80000, []() { press("SkirmishGameOptionsMenu.wnd:ButtonStart"); leave(); } },
 		{ "score", 9000, []() { TheGameLogic->exitGame(); } },
 		{ "share", 2500, []() { press("ScoreScreen.wnd:ButtonBuddy"); leave(); } },
+		{ "send", 4000, []() { press("MessageBox.wnd:ButtonOk"); leave(); } },
 		{ "shared", 1500, []() { press("MessageBox.wnd:ButtonOk"); leave(); } },
 		{ "main", 5000, []() { press("ScoreScreen.wnd:ButtonOk"); leave(); } },
 	};

@@ -24,6 +24,7 @@
 #include "Common/CRCDebug.h"
 #include "Common/GameEngine.h"
 #include "Common/LocalFileSystem.h"
+#include "Common/MatchLog.h"
 #include "Common/Recorder.h"
 #include "Common/WorkerProcess.h"
 #include "GameLogic/GameLogic.h"
@@ -62,6 +63,8 @@ int countProcessesRunning(const std::vector<WorkerProcess>& processes)
 int ReplaySimulation::simulateReplaysInThisProcess(const std::vector<AsciiString> &filenames)
 {
 	const char* const watched = getenv("DEFINITIVE_REPLAY_WATCH");
+	const char* const values = getenv("DEFINITIVE_REPLAY_VALUES"); // a file for what every player had, built, and lost, see MatchLog.h
+	const char* const numbers = getenv("DEFINITIVE_REPLAY_NUMBERS"); // for tests: a file for this recording as numbers, see MatchShare.h
 	int numErrors = 0;
 
 	if (!TheGlobalData->m_headless)
@@ -99,9 +102,13 @@ int ReplaySimulation::simulateReplaysInThisProcess(const std::vector<AsciiString
 		printf("Simulating Replay \"%s\"\n", filename.str());
 		fflush(stdout);
 		DWORD startTimeMillis = GetTickCount();
+		if (numbers)
+			MatchLog_writeNumbers(filename.str(), numbers);
 		if (TheRecorder->simulateReplay(filename))
 		{
 			UnsignedInt totalTimeSec = TheRecorder->getPlaybackFrameCount() / TheRecorder->getPlaybackSimulationRate();
+			if (values)
+				MatchLog_beginReplay();
 			while (TheRecorder->isPlaybackInProgress())
 			{
 				TheGameClient->updateHeadless();
@@ -119,6 +126,8 @@ int ReplaySimulation::simulateReplaysInThisProcess(const std::vector<AsciiString
 				TheGameLogic->UPDATE();
 				if (watched)
 					ShowReplay_watch(watched);
+				if (values)
+					MatchLog_update();
 				if (TheRecorder->sawCRCMismatch())
 				{
 					numErrors++;
@@ -146,6 +155,8 @@ int ReplaySimulation::simulateReplaysInThisProcess(const std::vector<AsciiString
 					fflush(stderr);
 				}
 			}
+			if (values)
+				MatchLog_endReplay(TheRecorder->sawCRCMismatch() || TheRecorder->getCRCCompareCount() == 0 ? nullptr : values);
 			UnsignedInt gameTimeSec = TheGameLogic->getFrame() / LOGICFRAMES_PER_SECOND;
 			UnsignedInt realTimeSec = (GetTickCount()-startTimeMillis) / 1000;
 			printf("Elapsed Time: %02d:%02d Game Time: %02d:%02d/%02d:%02d\n",

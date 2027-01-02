@@ -20,6 +20,7 @@
 #include "Common/FileSystem.h"
 #include "Common/GameEngine.h"
 #include "Common/GlobalData.h"
+#include "Common/MatchShare.h"
 #include "Common/Money.h"
 #include "Common/OptionPreferences.h"
 #include "Common/Player.h"
@@ -33,7 +34,6 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/VictoryConditions.h"
 #include "GameNetwork/GameInfo.h"
-#include "Platform/PlatformOS.h"
 
 #define __MACTYPES__ // else zlib defines Byte once more
 #include <zlib.h>
@@ -49,13 +49,14 @@ constexpr UnsignedInt EVERY = 900;
 constexpr size_t KEPT = 40;
 constexpr const char* const EXTENSION = ".zhmatch";
 
-bool s_active = false;
+bool s_active = false, s_isReplay = false;
 std::string s_text;
 std::map<const ThingTemplate*, Int> s_kinds;
 UnsignedInt s_last = 0; // the frame of the last values
 UnsignedInt s_now = 0; // during a repair the logic has no frame
 bool s_knowsPlayers = false, s_isOut[MAX_PLAYER_COUNT] = {};
 AsciiString s_recording, s_slots, s_file;
+std::string s_numbers; // the match that just ended, to share it
 Int s_timeAt = 0, s_slotsAt = 0;
 
 AsciiString getFolder(const char* inside = "")
@@ -116,6 +117,15 @@ AsciiString withoutNames(const AsciiString& slots)
 	if (from.size() - at > 1) // only the semicolon may be left
 		return AsciiString::TheEmptyString;
 	return (to + from.substr(at)).c_str();
+}
+
+void clear()
+{
+	s_text.clear();
+	s_kinds.clear();
+	s_last = s_now = 0;
+	s_knowsPlayers = false;
+	std::fill(std::begin(s_isOut), std::end(s_isOut), false);
 }
 
 void addPlayers()
@@ -243,17 +253,14 @@ void MatchLog_begin(Int mode, const AsciiString& recording, Int timeAt, Int slot
 {
 	s_active = false;
 	s_file.clear();
+	s_numbers.clear();
 	if (mode != GAME_SKIRMISH && mode != GAME_LAN && mode != GAME_INTERNET)
 		return;
 	OptionPreferences options;
 	if (!options.getMatchLogEnabled())
 		return;
 	s_active = true;
-	s_text.clear();
-	s_kinds.clear();
-	s_last = s_now = 0;
-	s_knowsPlayers = false;
-	std::fill(std::begin(s_isOut), std::end(s_isOut), false);
+	clear();
 	s_recording = recording;
 	s_slots = slots;
 	s_timeAt = timeAt;
@@ -307,7 +314,7 @@ void MatchLog_mark(const char* what)
 
 void MatchLog_end()
 {
-	if (!s_active)
+	if (!s_active || s_isReplay)
 		return;
 	s_active = false;
 	const UnsignedInt frame = s_now;
@@ -322,6 +329,7 @@ void MatchLog_end()
 	const std::string recording = getRecording();
 	add("REPLAY %d\n", (Int)recording.size());
 	s_text += recording;
+	s_numbers = MatchShare_pack(recording);
 
 	std::string packed(compressBound((uLong)s_text.size()), '\0');
 	uLongf size = (uLongf)packed.size();
@@ -341,6 +349,27 @@ void MatchLog_end()
 	removeOldest();
 }
 
+void MatchLog_beginReplay()
+{
+	clear();
+	add("program %08X rules %08X\n", TheGlobalData->m_exeCRC, TheGlobalData->m_iniCRC);
+	s_active = s_isReplay = true;
+}
+
+bool MatchLog_endReplay(const char* path)
+{
+	add("end %u\n", s_now);
+	s_active = s_isReplay = false;
+	std::string text;
+	text.swap(s_text);
+	return !path || write(path, text);
+}
+
+bool MatchLog_writeNumbers(const char* recording, const char* path)
+{
+	return write(path, MatchShare_pack(read(recording)));
+}
+
 bool MatchLog_canShare()
 {
 	return s_file.isNotEmpty() || (s_active && s_last >= SHORTEST);
@@ -351,13 +380,7 @@ bool MatchLog_share()
 	if (s_file.isEmpty())
 		return false;
 	TheFileSystem->createDirectory(getFolder());
-	TheFileSystem->createDirectory(getFolder("Share"));
-	AsciiString from = getFolder(), to = getFolder("Share/");
-	from.concat(s_file);
-	to.concat(s_file);
-	if (!CopyFile(from.str(), to.str(), FALSE))
-		return false;
-	if (!getenv("DEFINITIVE_OFFSCREEN")) // not in a test
-		Definitive::Platform::openBrowserURL(getFolder("Share").str());
-	return true;
+	AsciiString name = s_file;
+	name.truncateBy((Int)strlen(EXTENSION));
+	return MatchShare_send(getFolder("Share/"), name, s_numbers);
 }

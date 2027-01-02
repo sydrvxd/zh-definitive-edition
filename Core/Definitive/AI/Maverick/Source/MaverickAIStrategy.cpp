@@ -19,7 +19,7 @@
 
 // GeneralsX @refactor fbraz3 17/12/2026 Modular Maverick AI Strategy extracted from AIPlayer/AISkirmishPlayer
 // Maverick plays skirmishes without the scripts of the game: it builds its base (MaverickBase), chooses its units (MaverickProduction), its upgrades and the powers of the
-// general (MaverickResearch), uses them (MaverickPowers) and leads the troops (MaverickArmy, MaverickHeroes, MaverickCare, MaverickCapture).
+// general (MaverickResearch), uses them (MaverickPowers) and leads the troops (MaverickArmy, MaverickFocus, MaverickHeroes, MaverickCare, MaverickCapture).
 // In the General's Challenge the scripts of the map build, it only leads the troops and orders more of them.
 
 #include "PreRTS.h"
@@ -245,6 +245,7 @@ void MaverickAIStrategy::onUpdate( AIPlayer &aiPlayer )
 		const std::vector<const Team *> assembling = aiPlayer.getAssemblingTeams();
 		m_army.update( { aiPlayer.m_player, aiPlayer.m_baseCenter, aiPlayer.m_baseRadius, assembling.data(), (Int)assembling.size(), m_capture.getSoldier(), &m_care } );
 	}
+	m_focus.update( *aiPlayer.m_player, m_care );
 }
 
 void MaverickAIStrategy::onSkirmishUpdate( AISkirmishPlayer &skirmish )
@@ -426,6 +427,8 @@ void MaverickAIStrategy::xferPlayerState( Xfer *xfer, XferVersion version )
 	m_air.xfer( xfer );
 	if( version >= 8 )
 		m_helicopters.xfer( xfer );
+	if( version >= 9 )
+		m_focus.xfer( xfer );
 }
 
 void MaverickAIStrategy::xferSkirmishState( Xfer *xfer, XferVersion version )

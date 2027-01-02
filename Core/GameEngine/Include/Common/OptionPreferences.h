@@ -72,6 +72,7 @@ public:
 	AsciiString getLANDiscoveryPeers() const;
 	Bool getArchiveReplaysEnabled() const;
 	Bool getMatchLogEnabled() const; ///< see MatchLog.h, on when nothing else is chosen
+	AsciiString getShareCode() const; ///< letters and digits, only needed when the website does not take shared matches from everybody
 	Bool getAlternateMouseModeEnabled();
 	Bool getRightMouseScrollWithAlternateMouseEnabled() const;
 	// GeneralsX @feature fbraz3 20/11/2026 Option to enable/disable Command+Left-Click-Drag map panning on macOS

@@ -1,0 +1,24 @@
+# A part for the compose file of the website. The receiver has a network of its own without a way out, only the web server of the site is in it too.
+services:
+  matches:
+    image: zhdefinitive-matches:local
+    container_name: zhdefinitive-matches
+    restart: unless-stopped
+    networks: [matches]            # no ports: nobody but the web server can reach it
+    volumes: ["./matches:/matches"]   # belongs to 10001:10001, mode 700, outside of everything the web server can read
+    read_only: true
+    user: "10001:10001"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 192m
+    memswap_limit: 192m
+    cpus: 0.5
+    pids_limit: 40
+    logging: { driver: json-file, options: { max-size: "1m", max-file: "2" } }
+  # web:
+  #   networks: [default, matches]
+networks:
+  matches:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated   # without this the server itself can be reached from the container, needs Docker 27.1

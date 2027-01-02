@@ -46,7 +46,7 @@ inline Real distanceToWay( const Coord3D &p, const Coord3D &a, const Coord3D &b 
 	return WWMath::Sqrtf( sqr( a.x + dx * t - p.x ) + sqr( a.y + dy * t - p.y ) );
 }
 
-enum class Part : Int { Army, Production, Heroes, Care, Capture, Base, Research, Powers, Air, Helicopters };
+enum class Part : Int { Army, Production, Heroes, Care, Capture, Base, Research, Powers, Air, Helicopters, Focus };
 
 // TRUE every so many frames. The players and their parts take turns, so that not all of them look at everything in the same frame.
 inline Bool isTurn( UnsignedInt &next, UnsignedInt every, const Player &player, Part part )

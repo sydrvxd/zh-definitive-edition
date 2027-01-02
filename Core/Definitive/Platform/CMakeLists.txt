@@ -18,6 +18,10 @@ else()
     target_link_libraries(core_gx_platform_os PRIVATE core_config)
 endif()
 
+if(WIN32)
+    target_link_libraries(core_gx_platform_os PRIVATE winhttp) # postData
+endif()
+
 # Public facade target (zero SDL3 header exposure)
 add_library(corei_gx_platform_public INTERFACE)
 target_include_directories(corei_gx_platform_public INTERFACE

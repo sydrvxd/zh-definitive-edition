@@ -11,6 +11,14 @@ import collections, glob, os, re, struct, subprocess, sys, tempfile, zlib
 NAMES = 'cash earned spent army base gatherers builders depots factories defenses troops aircraft power used rank points'.split()
 KINDS = dict(E='easy', M='medium', H='hard', X='Maverick Hard', F='Maverick', G='guest', human='human')
 LIMIT = 200 << 20  # a file from somebody else must not fill the memory
+# ... and must not say anything: every text that is shown has to look like one of the game
+ALLOWED = dict(name=r'[A-Za-z0-9_\-]{1,64}', map=r"[A-Za-z0-9_'()\[\]. \-]{1,40}", game=r'[A-Za-z0-9.\- ]{1,40} [0-9a-zA-Z]{1,40} exe=[0-9A-F]{8}', date=r'\d{4}-\d\d-\d\d', mode=r'skirmish|lan|online', mark=r'\d{1,7} [a-z ]{1,30}')
+
+
+def only(what, text):
+    if not re.fullmatch(ALLOWED[what], text):
+        raise ValueError(f'unexpected text for {what}')
+    return text
 
 
 def minute(frame):
@@ -33,10 +41,10 @@ class Match:
             what, _, more = line.partition(' ')
             if what == 'T':
                 number, name = more.split(' ', 1)
-                self.kinds[int(number)] = name
+                self.kinds[int(number)] = only('name', name)
             elif what == 'P':
                 p = more.split(' ')
-                self.players[int(p[0])] = dict(slot=int(p[1]), kind=p[2], army=p[3], team=int(p[4]), start=int(p[5]), local=len(p) > 6)
+                self.players[int(p[0])] = dict(slot=int(p[1]), kind=KINDS[p[2]], army=only('name', p[3]), team=int(p[4]), start=int(p[5]), local=len(p) > 6)
             elif what == 'V':
                 v = [int(x) for x in more.split(' ')]
                 self.values[v[1]].append((v[0], dict(zip(NAMES, v[2:]))))
@@ -45,19 +53,21 @@ class Match:
                 self.events.append((v[0], what, v[1], self.kinds[v[2]], *v[3:]))
             elif what in ('science', 'upgrade'):
                 frame, player, name = more.split(' ', 2)
-                self.events.append((int(frame), what, int(player), name))
+                self.events.append((int(frame), what, int(player), only('name', name)))
             elif what == 'out':
                 frame, player = more.split(' ')
                 self.out[int(player)] = int(frame)
             elif what == 'mark':
-                self.marks.append(more)
+                self.marks.append(only('mark', more))
             elif what == 'end':
                 self.end = int(more)
-            elif what:
-                self.info[what] = more
+            elif what in ('game', 'date', 'mode'):
+                self.info[what] = only(what, more)
+            elif what == 'options':
+                self.info['map'] = only('map', re.search(r'M=..([^;]*)', more)[1].split('/')[-1])
 
     def map(self):
-        return re.search(r'M=..([^;]*)', self.info['options'])[1].split('/')[-1]
+        return self.info['map']
 
     def result(self, player):
         if player in self.out:
@@ -68,7 +78,7 @@ class Match:
 
     def title(self, player):
         v = self.players[player]
-        return f"{player} {KINDS.get(v['kind'], v['kind'])} {v['army'].replace('Faction', '')}" + (f" team {v['team'] + 1}" if v['team'] >= 0 else '')
+        return f"{player} {v['kind']} {v['army'].replace('Faction', '')}" + (f" team {v['team'] + 1}" if v['team'] >= 0 else '')
 
 
 def show(m):
@@ -97,13 +107,13 @@ def table(paths):
     for f in files:
         try:
             m = Match(f)
-        except (ValueError, KeyError, zlib.error) as error:
-            print(f'{f}: {error}', file=sys.stderr)
+        except (ValueError, KeyError, IndexError, TypeError, zlib.error) as error:
+            print(f'{f}: {error if type(error) is ValueError else type(error).__name__}', file=sys.stderr)
             continue
         for p, v in m.players.items():
             count = collections.Counter(e[1] for e in m.events if e[2] == p)
             at = {frame: x for frame, x in m.values[p]}
-            row = [os.path.basename(f), m.info['game'].split(' ')[-2], m.info['date'], m.info['mode'], m.map(), '%.1f' % (m.end / 1800), p, KINDS.get(v['kind'], v['kind']), v['army'], v['team'], m.result(p), count['+'], count['-'], count['x']]
+            row = [os.path.basename(f), m.info['game'].split(' ')[-2], m.info['date'], m.info['mode'], m.map(), '%.1f' % (m.end / 1800), p, v['kind'], v['army'], v['team'], m.result(p), count['+'], count['-'], count['x']]
             print('\t'.join(map(str, row + [at[t * 1800][n] if t * 1800 in at else '' for t in (2, 5, 10, 15) for n in ('earned', 'army', 'base')])))
 
 

@@ -62,6 +62,7 @@
 #include "Common/GameSpyMiscPreferences.h"
 #include "Common/GlobalData.h"
 #include "Common/MatchLog.h"
+#include "Common/MatchShare.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
@@ -289,14 +290,52 @@ void ScoreScreenEnableControls(Bool enable)
 
 static Bool isShareButton = FALSE; // the button for the buddies, which are not there without the old online service, shares the log of the match
 
+static void showShareText(const UnicodeString& text)
+{
+	MessageBoxOk(TheGameText->FETCH_OR_SUBSTITUTE("GUI:ShareMatch", L"SHARE MATCH"), text, nullptr);
+}
+
+static void sendMatch()
+{
+	if (MatchLog_share())
+	{
+		buttonBuddies->winEnable(FALSE);
+		GadgetButtonSetText(buttonBuddies, TheGameText->FETCH_OR_SUBSTITUTE("GUI:ShareMatchRunning", L"SENDING"));
+	}
+	else
+		showShareText(TheGameText->FETCH_OR_SUBSTITUTE("GUI:ShareMatchFailed", L"This match cannot be sent. Only matches on the maps of the game and against its own computer players can be used."));
+}
+
 static void shareMatch()
 {
-	buttonBuddies->winEnable(FALSE);
-	if (MatchLog_share())
-		MessageBoxOk(TheGameText->FETCH_OR_SUBSTITUTE("GUI:ShareMatch", L"SHARE MATCH"), TheGameText->FETCH_OR_SUBSTITUTE("GUI:ShareMatchDone",
-			L"The log of this match is now in the folder MatchLogs/Share. It has the orders and the numbers of the match, but no names and no addresses.\n\nNothing is sent by itself. If you want to help to improve the computer players, pass this file on."), nullptr);
-	else
-		MessageBoxOk(TheGameText->FETCH_OR_SUBSTITUTE("GUI:ShareMatch", L"SHARE MATCH"), TheGameText->FETCH_OR_SUBSTITUTE("GUI:ShareMatchFailed", L"The log of this match could not be saved."), nullptr);
+	GameWindow* const box = MessageBoxOkCancel(TheGameText->FETCH_OR_SUBSTITUTE("GUI:ShareMatch", L"SHARE MATCH"), TheGameText->FETCH_OR_SUBSTITUTE("GUI:ShareMatchAsk",
+		L"Do you want to send this match to zh-definitive.de? It helps to improve the computer players.\n\nOnly numbers are sent: the map, the settings, the armies, and all orders of the match. It has no names and no messages."), sendMatch, nullptr);
+	GameWindow* const ok = box ? TheWindowManager->winGetWindowFromId(box, TheNameKeyGenerator->nameToKey("MessageBox.wnd:ButtonOk")) : nullptr;
+	if (ok)
+		GadgetButtonSetText(ok, TheGameText->FETCH_OR_SUBSTITUTE("GUI:ShareMatchSend", L"SEND"));
+}
+
+static void updateShare()
+{
+	const ShareResult result = MatchShare_update();
+	if (result == ShareResult::Nothing || result == ShareResult::Running || !isShareButton)
+		return;
+	GadgetButtonSetText(buttonBuddies, TheGameText->FETCH_OR_SUBSTITUTE("GUI:ShareMatch", L"SHARE MATCH"));
+	switch (result)
+	{
+		case ShareResult::Accepted:
+			showShareText(TheGameText->FETCH_OR_SUBSTITUTE("GUI:ShareMatchDone", L"The match was sent. Thank you!"));
+			break;
+		case ShareResult::Refused:
+			showShareText(TheGameText->FETCH_OR_SUBSTITUTE("GUI:ShareMatchRefused", L"The server did not take this match."));
+			break;
+		case ShareResult::Busy:
+			showShareText(TheGameText->FETCH_OR_SUBSTITUTE("GUI:ShareMatchBusy", L"The server gets too many matches at the moment. This one is kept, and it goes along the next time you share a match."));
+			break;
+		default:
+			showShareText(TheGameText->FETCH_OR_SUBSTITUTE("GUI:ShareMatchOffline", L"The server cannot be reached at the moment. The match is kept, and it goes along the next time you share a match."));
+			break;
+	}
 }
 
 extern Bool DontShowMainMenu; //KRIS
@@ -479,6 +518,8 @@ void ScoreScreenUpdate( WindowLayout * layout, void *userData)
 			PopupReplayUpdate(popupReplayLayout, nullptr);
 		}
 	}
+
+	updateShare();
 
 	if (s_needToFinishSinglePlayerInit)
 	{

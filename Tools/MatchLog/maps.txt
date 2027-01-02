@@ -1,0 +1,65 @@
+# the maps of the game for more than one player: checksum, size, name
+DEA9E8E4 275491 maps/alpine assault
+84F3E6C9 177469 maps/armored fury
+27F6C49C 197488 maps/barrenbadlands
+0C16E064 273513 maps/bear town beatdown
+6C90F128 225694 maps/bitter winter
+946A7C16 204193 maps/bombardment beach
+1D150F72 258781 maps/cairo commandos
+19FED63C 154660 maps/dark mountain
+02CCC2BC 731437 maps/dark night
+736C1840 342435 maps/death valley
+4E8DEEFD 228789 maps/defcon6
+C5588609 203883 maps/desert fury
+E3D1A4E9 208786 maps/destruction station
+60791679 94414 maps/dogsofwar
+2D1B899D 287694 maps/dust devil
+45A7863D 252499 maps/eastern everglades
+85BC6F6C 315809 maps/el scorcho
+298A3848 294197 maps/fallen empire
+50CA1031 190347 maps/final crusade
+294795FE 168122 maps/flash effect
+6FE1A73B 219406 maps/flash fire
+4AF0F44A 206472 maps/floodedplains
+38CB27FD 172735 maps/forgottenforestzh
+5BC7F14E 218664 maps/fortress avalanche
+F45AFF27 201851 maps/free fire zone
+67713277 581608 maps/golden oasis
+593D632E 126587 maps/green pastures
+C843F7D5 252344 maps/heartland shield
+40019A6B 288090 maps/homeland alliance
+A219AF2D 251105 maps/hostile dawn
+6541B363 306186 maps/iron dragon
+CB1FCEA1 171691 maps/killing fields
+57A769B9 229636 maps/leipzig lowlands
+FE4FECFA 157634 maps/lights out
+C2F24377 203209 maps/lone eagle
+43D4F68E 220259 maps/manic aggression
+897E7B55 284389 maps/mountain guns
+6A1F7211 318524 maps/mountainfox
+C4A1CCD3 217128 maps/northamerica
+D756392C 231534 maps/overland
+EFA75098 415991 maps/red rock
+227B565B 277792 maps/rocky rampage
+D8236747 215867 maps/rogue agent
+A896203D 145506 maps/sand serpent
+54D0A29F 164847 maps/scorched earth
+6986DD25 208291 maps/seaside mutiny
+40D9F983 302358 maps/silent river
+E5EAC01C 244044 maps/thefrontline
+E52D36DD 386149 maps/tournament city
+7D024EDA 639753 maps/tournament continent
+15F63DEA 144534 maps/tournament desert
+12BE477C 130668 maps/tournament island
+E193C599 167918 maps/tournament lake
+50D181A2 158876 maps/tournament plains
+15E28524 114428 maps/tournament tundra
+99FF3A50 196270 maps/tournament urban
+734EC96C 230497 maps/tournamenta
+8771BBC9 165576 maps/tournamentb
+F0F7E3EB 400412 maps/twilight flame
+926046CC 243585 maps/victory valley
+F85544E3 295451 maps/wasteland warlords
+9D9801FB 217005 maps/whiteout
+0503F501 221203 maps/winding river
+80A38D3A 198200 maps/winter wolf

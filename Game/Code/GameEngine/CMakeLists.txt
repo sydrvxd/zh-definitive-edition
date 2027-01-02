@@ -602,6 +602,7 @@ set(GAMEENGINE_SRC
     Source/Common/LanReturn.cpp
     Source/Common/LanSelfTest.cpp
     Source/Common/MatchLog.cpp
+    Source/Common/MatchShare.cpp
     Source/Common/ShowDrive.cpp
     Source/Common/ShowEffects.cpp
     Source/Common/ShowObject.cpp

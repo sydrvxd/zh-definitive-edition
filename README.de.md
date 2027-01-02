@@ -44,7 +44,13 @@ Die Packs enthalten auch Teile des Originalspiels (Knochen, Bewegungen, überarb
 
 ## Protokoll jeder Partie
 
-Jede Partie gegen den Computer oder im Netz hinterlässt eine Datei in `MatchLogs` (`MatchLog.h`): die Aufzeichnung ohne Namen, Adressen und Uhrzeit und alle 30 Sekunden, was jeder Spieler hat. Verschickt wird nichts, der Knopf „Share match“ legt eine Kopie in `MatchLogs/Share`. `python Tools/MatchLog/matchlog.py show|builds|table|replay|check <Datei>` liest sie, `check` rechnet die Partie mit demselben Programmstand nach.
+Jede Partie gegen den Computer oder im Netz hinterlässt eine Datei in `MatchLogs` (`MatchLog.h`): die Aufzeichnung ohne Namen, Adressen und Uhrzeit und alle 30 Sekunden, was jeder Spieler hat. `python Tools/MatchLog/matchlog.py show|builds|table|replay|check <Datei>` liest sie, `check` rechnet die Partie mit demselben Programmstand nach. Von selbst wird nichts verschickt.
+
+Der Knopf „Share match“ auf dem Ergebnisbildschirm schickt die Partie nach einer Rückfrage an `https://zh-definitive.de/api/match` (`MatchShare.h`), und zwar nur als Zahlen: ohne Namen, ohne Texte, ohne Dateiformat, in dem etwas anderes Platz hätte. Die Form steht in `Tools/MatchLog/zhm.py`.
+
+- `Tools/MatchLog/receiver.py` ist die Annahmestelle auf dem Server (`server/` hat Dockerfile, Compose- und nginx-Teil). Sie nimmt nur an, was genau in die Form passt, und gibt nichts heraus.
+- `Tools/MatchLog/shared.py prepare|fetch|check` holt die Partien ab und rechnet jede nach. Das Spiel läuft dabei in einem Kasten ohne Netz und ohne Zugriff auf Dateien des Nutzers (`Box.cs`, ohne Administratorrechte). Nur was mit allen Prüfsummen übereinstimmt, wird eine `*.zhmatch` für `matchlog.py`, mit den Werten aus der eigenen Rechnung.
+- `Tests/Share/receiver.py` und `Tests/Share/shared.py` greifen beides mit gefälschten und kaputten Partien an.
 
 ## Physik im Bild
 

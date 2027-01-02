@@ -240,14 +240,19 @@ void MaverickBase::orderGatherers( Player &player )
 		}
 	const Strategy &strategy = strategyOf( player );
 	m_rescue = 0;
+	// Where supplies lie side by side all gatherers count for one of the centers and the other one seems to have none. So there is a limit for all of them together.
+	Int missing = (Int)m_centers.size() * strategy.gatherers - (Int)m_gatherers.size();
+	for( const Center &center : m_centers )
+		if( const ProductionUpdateInterface *production = center.building->getProductionUpdateInterface() )
+			missing -= (Int)production->getProductionCount();
 	for( Center &center : m_centers )
 	{
 		ProductionUpdateInterface *production = center.building->getProductionUpdateInterface();
 		if( production == nullptr || center.building->testStatus( OBJECT_STATUS_UNDER_CONSTRUCTION ) || !isSafe( *center.building->getPosition() ) )
 			continue;
 		const ThingTemplate *kind = findUnit( *center.building, KINDOF_HARVESTER );
-		if( kind && center.gatherers + (Int)production->getProductionCount() < strategy.gatherers && production->getProductionCount() < 2 )
-			orderUnit( *center.building, *kind );
+		if( kind && missing > 0 && center.gatherers + (Int)production->getProductionCount() < strategy.gatherers && production->getProductionCount() < 2 && orderUnit( *center.building, *kind ) )
+			--missing;
 		if( kind && m_gatherers.size() < 2 && production->getProductionCount() == 0 )
 			m_rescue = kind->calcCostToBuild( &player ); // the troops must not take the money for this one
 	}

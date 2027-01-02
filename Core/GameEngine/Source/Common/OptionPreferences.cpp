@@ -297,6 +297,17 @@ Bool OptionPreferences::getMatchLogEnabled() const
 	return it == end() || stricmp(it->second.str(), "no") != 0;
 }
 
+AsciiString OptionPreferences::getShareCode() const
+{
+	OptionPreferences::const_iterator it = find("ShareCode");
+	if (it == end() || it->second.getLength() > 32)
+		return AsciiString::TheEmptyString;
+	for (const char* c = it->second.str(); *c; ++c)
+		if (!(*c >= '0' && *c <= '9') && !(*c >= 'a' && *c <= 'z') && !(*c >= 'A' && *c <= 'Z'))
+			return AsciiString::TheEmptyString;
+	return it->second;
+}
+
 Bool OptionPreferences::getAlternateMouseModeEnabled()
 {
 	OptionPreferences::const_iterator it = find("UseAlternateMouse");

@@ -26,6 +26,8 @@
 
 #pragma once
 
+#include <cstddef>
+
 namespace Definitive
 {
 namespace Platform
@@ -50,6 +52,12 @@ int getLogicalCPUCores();
  * Return the total physical system RAM in megabytes (0 if unavailable).
  */
 int getSystemRAMMB();
+
+/**
+ * Definitive Edition: Sends data to an address of a website and waits for the answer, 25 seconds at most. Returns the status (200 is good), or 0 without a connection.
+ * With https the certificate of the server must be valid. No redirects, no cookies, no sign-in.
+ */
+int postData(const char *url, const void *data, size_t size, const char *code = "");
 
 } // namespace Platform
 } // namespace Definitive

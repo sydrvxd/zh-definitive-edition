@@ -7,6 +7,6 @@ if(PRODUCT_PREVIEW)
 endif()
 set(PRODUCT_FILE_NAME "ZHDefinitive")
 set(PRODUCT_MENU_NAME "DEFINITIVE EDITION") # button in the main menu, there is little space
-set(PRODUCT_VERSION 0.3.0)
+set(PRODUCT_VERSION 0.3.1)
 
 configure_file("${CMAKE_SOURCE_DIR}/resources/product/ProductInfo.h.in" "${CMAKE_BINARY_DIR}/product/ProductInfo.h" @ONLY)

@@ -15,6 +15,7 @@ target_sources(corei_definitive_ai_maverick_private INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/Include/Definitive/AI/Maverick/MaverickCapture.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Include/Definitive/AI/Maverick/MaverickCare.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Include/Definitive/AI/Maverick/MaverickGap.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/Include/Definitive/AI/Maverick/MaverickFocus.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Include/Definitive/AI/Maverick/MaverickHelicopters.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Include/Definitive/AI/Maverick/MaverickHeroes.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Include/Definitive/AI/Maverick/MaverickPowers.h
@@ -29,6 +30,7 @@ target_sources(corei_definitive_ai_maverick_private INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/MaverickBase.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/MaverickCapture.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/MaverickCare.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Source/MaverickFocus.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/MaverickHelicopters.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/MaverickHeroes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/MaverickPowers.cpp

@@ -32,6 +32,7 @@
 #include "Definitive/AI/Maverick/MaverickBase.h"
 #include "Definitive/AI/Maverick/MaverickCapture.h"
 #include "Definitive/AI/Maverick/MaverickCare.h"
+#include "Definitive/AI/Maverick/MaverickFocus.h"
 #include "Definitive/AI/Maverick/MaverickHelicopters.h"
 #include "Definitive/AI/Maverick/MaverickHeroes.h"
 #include "Definitive/AI/Maverick/MaverickPowers.h"
@@ -86,6 +87,7 @@ private:
 	MaverickProduction m_production;
 	MaverickHeroes m_heroes;
 	MaverickCare m_care;
+	MaverickFocus m_focus;
 	MaverickCapture m_capture;
 	// GeneralsX @bugfix fbraz3 19/12/2026 Frame when Maverick may begin offensive actions in General's Challenge
 	UnsignedInt m_challengeOffenseReadyFrame = 0;
