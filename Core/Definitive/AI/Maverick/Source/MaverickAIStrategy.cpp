@@ -57,6 +57,7 @@
 #include "Common/SpecialPower.h"
 #include "Definitive/AI/Maverick/MaverickAIStrategy.h"
 #include "Definitive/AI/Maverick/MaverickStrategy.h"
+#include "Definitive/AI/Maverick/MaverickTools.h"
 
 namespace Definitive
 {
@@ -124,6 +125,10 @@ static Real aiEnemyCost( Real distSqr, Bool crippled, Bool alreadyTargetedByAnot
 
 	return (cost < 0.0f) ? 0.0f : cost;
 }
+
+// What a strike against these is worth beyond the price of everything around. One strike seldom brings a super weapon down, several do. Without electricity
+// most of them cannot be used.
+constexpr Int STRIKE_LAUNCHER = 5000, STRIKE_POWER = 2500;
 
 // The special powers that bring a building down
 static Bool destroysBuildings( const SpecialPowerTemplate &power )
@@ -223,7 +228,8 @@ void MaverickAIStrategy::onUpdate( AIPlayer &aiPlayer )
 		SpreadFrame::Step step( "base" );
 		if( !m_fair )
 			givePresents( *aiPlayer.m_player );
-		m_base.update( *aiPlayer.m_player );
+		m_base.setBlindPlace( m_watch.getBlindPlace() );
+		m_base.update( *aiPlayer.m_player, m_raid.getTransport() );
 		const Int spendable = aiPlayer.m_player->getMoney()->countMoney() - m_base.getReserve();
 		if( m_base.isOpen() )
 			m_research.update( *aiPlayer.m_player, spendable );
@@ -232,18 +238,33 @@ void MaverickAIStrategy::onUpdate( AIPlayer &aiPlayer )
 		m_helicopters.update( *aiPlayer.m_player, aiPlayer.m_baseCenter, spendable );
 	}
 	constexpr Int KEEP = 3000; // this money stays for what the scripts of a challenge have planned
-	m_production.update( *aiPlayer.m_player, m_base.getReserve() + m_research.getReserve() + m_heroes.getReserve(), m_own ? 0 : KEEP, m_own );
+	m_production.update( *aiPlayer.m_player, m_base.getReserve() + m_research.getReserve() + m_heroes.getReserve() + m_capture.getReserve() + m_raid.getReserve() + m_watch.getReserve(), m_own ? 0 : KEEP, m_own );
 	if( !aiPlayer.m_player->isPlayableSide() || !aiPlayer.m_baseCenterSet )
 		return;
 	m_care.update( *aiPlayer.m_player, aiPlayer.m_baseCenter );
 	if( isOffenseSuppressed() )
 		return;
 	m_heroes.update( *aiPlayer.m_player, aiPlayer.m_baseCenter, m_care, m_own );
-	m_capture.update( *aiPlayer.m_player, aiPlayer.m_baseCenter, m_own );
+	const Int forThem = aiPlayer.m_player->getMoney()->countMoney() - m_base.getReserve();
+	std::vector<ObjectID> busy;
+	if( m_own )
+	{
+		m_capture.addBusy( busy );
+		m_raid.update( *aiPlayer.m_player, aiPlayer.m_baseCenter, forThem, busy );
+		busy.clear();
+	}
+	m_raid.addBusy( busy );
+	m_capture.update( *aiPlayer.m_player, aiPlayer.m_baseCenter, m_own, forThem, busy );
+	m_capture.addBusy( busy );
+	if( m_own )
+	{
+		m_watch.update( *aiPlayer.m_player, aiPlayer.m_baseCenter, forThem, busy );
+		m_watch.addBusy( busy );
+	}
 	{
 		SpreadFrame::Step step( "army" );
 		const std::vector<const Team *> assembling = aiPlayer.getAssemblingTeams();
-		m_army.update( { aiPlayer.m_player, aiPlayer.m_baseCenter, aiPlayer.m_baseRadius, assembling.data(), (Int)assembling.size(), m_capture.getSoldier(), &m_care } );
+		m_army.update( { aiPlayer.m_player, aiPlayer.m_baseCenter, aiPlayer.m_baseRadius, assembling.data(), (Int)assembling.size(), &busy, &m_capture, &m_care } );
 	}
 	m_focus.update( *aiPlayer.m_player, m_care );
 }
@@ -364,6 +385,39 @@ Bool MaverickAIStrategy::refineSuperweaponMilitaryTarget( const AIPlayer &aiPlay
 				break;
 		}
 
+		for( const Object *obj = destroysBuildings( power ) ? TheGameLogic->getFirstObject() : nullptr; obj; obj = obj->getNextObject() )
+		{
+			if( !obj->isKindOf( KINDOF_FS_SUPERWEAPON ) || obj->getControllingPlayer() != enemy || obj->isEffectivelyDead() || obj->getShroudedStatus( observerNdx ) == OBJECTSHROUD_SHROUDED )
+				continue;
+			const Coord3D pos = *obj->getPosition();
+			Coord3D around = pos;
+			const Int cash = STRIKE_LAUNCHER + AIPlayer::getPlayerSuperweaponValue( &around, playerNdx, 2 * weaponRadius, targetMilitaryUnits, TRUE, observerNdx );
+			if( cash > ioCash )
+			{
+				ioCash = cash;
+				ioBestPos = pos;
+				improved = TRUE;
+			}
+		}
+		if( destroysBuildings( power ) && findBlackout( *aiPlayer.m_player ) == enemy )
+		{
+			std::vector<Coord3D> plants;
+			for( const Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject() )
+				if( obj->isKindOf( KINDOF_FS_POWER ) && obj->getControllingPlayer() == enemy && !obj->isEffectivelyDead() && obj->getShroudedStatus( observerNdx ) != OBJECTSHROUD_SHROUDED )
+					plants.push_back( *obj->getPosition() );
+			for( const Coord3D &pos : plants )
+			{
+				Coord3D around = pos;
+				const Int cash = STRIKE_POWER * (Int)std::count_if( plants.begin(), plants.end(), [&]( const Coord3D &p ) { return distance( p, pos ) < weaponRadius; } ) +
+					AIPlayer::getPlayerSuperweaponValue( &around, playerNdx, 2 * weaponRadius, targetMilitaryUnits, TRUE, observerNdx );
+				if( cash > ioCash )
+				{
+					ioCash = cash;
+					ioBestPos = pos;
+					improved = TRUE;
+				}
+			}
+		}
 		const Storm *storm = stormAgainst( *aiPlayer.m_player );
 		for( const Object *obj = storm && destroysBuildings( power ) ? TheGameLogic->getFirstObject() : nullptr; obj; obj = obj->getNextObject() )
 		{
@@ -416,7 +470,7 @@ void MaverickAIStrategy::xferPlayerState( Xfer *xfer, XferVersion version )
 	m_production.xfer( xfer );
 	m_heroes.xfer( xfer );
 	m_care.xfer( xfer );
-	m_capture.xfer( xfer );
+	m_capture.xfer( xfer, version >= 10 );
 	if( version < 7 )
 		return;
 	xfer->xferBool( &m_own );
@@ -429,6 +483,11 @@ void MaverickAIStrategy::xferPlayerState( Xfer *xfer, XferVersion version )
 		m_helicopters.xfer( xfer );
 	if( version >= 9 )
 		m_focus.xfer( xfer );
+	if( version >= 10 )
+	{
+		m_raid.xfer( xfer );
+		m_watch.xfer( xfer );
+	}
 }
 
 void MaverickAIStrategy::xferSkirmishState( Xfer *xfer, XferVersion version )

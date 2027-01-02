@@ -783,6 +783,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/GUICallbacks/Menus/WOLLadderScreen.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/WOLLobbyMenu.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/WOLLocaleSelectPopup.cpp
+    Source/GameClient/GUI/GUICallbacks/Menus/UpdateNotice.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/WOLLoginMenu.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/WOLMapSelectMenu.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/WOLMessageWindow.cpp

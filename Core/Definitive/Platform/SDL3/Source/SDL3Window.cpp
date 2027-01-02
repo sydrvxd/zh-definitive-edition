@@ -328,6 +328,7 @@ bool getWindowSizeInPixels(int &outW, int &outH, float &outDensity)
 // GeneralsX @bugfix GitHub Copilot 27/04/2026 Apply SDL3 window sizing/fullscreen only after the final render resolution is known.
 void applyWindowMode(bool windowed, int renderWidth, int renderHeight)
 {
+	windowed = windowed || isOffscreen(); // a test never fills the screen
 	if (!TheSDL3Window)
 	{
 		return;

@@ -20,9 +20,11 @@ target_sources(corei_definitive_ai_maverick_private INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/Include/Definitive/AI/Maverick/MaverickHeroes.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Include/Definitive/AI/Maverick/MaverickPowers.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Include/Definitive/AI/Maverick/MaverickProduction.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/Include/Definitive/AI/Maverick/MaverickRaid.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Include/Definitive/AI/Maverick/MaverickResearch.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Include/Definitive/AI/Maverick/MaverickStrategy.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Include/Definitive/AI/Maverick/MaverickTools.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/Include/Definitive/AI/Maverick/MaverickWatch.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/HelpedAIStrategy.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/MaverickAIStrategy.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/MaverickAir.cpp
@@ -35,6 +37,8 @@ target_sources(corei_definitive_ai_maverick_private INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/MaverickHeroes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/MaverickPowers.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/MaverickProduction.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Source/MaverickRaid.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/MaverickResearch.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/MaverickStrategy.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Source/MaverickWatch.cpp
 )

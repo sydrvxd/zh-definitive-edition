@@ -63,7 +63,7 @@ Real worthOf( const Object *obj, const Storm *storm )
 	if( storm && obj->isKindOf( KINDOF_FS_SUPPLY_DROPZONE ) )
 		return storm->heroIncome;
 	if( obj->isKindOf( KINDOF_FS_SUPERWEAPON ) )
-		return 5.0f;
+		return 10.0f;
 	if( obj->isKindOf( KINDOF_FS_SUPPLY_CENTER ) || obj->isKindOf( KINDOF_FS_FACTORY ) )
 		return 3.0f;
 	if( obj->isKindOf( KINDOF_FS_POWER ) || obj->isKindOf( KINDOF_FS_STRATEGY_CENTER ) || obj->isKindOf( KINDOF_CASH_GENERATOR ) )

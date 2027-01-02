@@ -150,7 +150,8 @@ void MaverickPowers::update( Player &player )
 		else if( obj->isKindOf( KINDOF_STRUCTURE ) && player.getRelationship( obj->getTeam() ) == ENEMIES && obj->getControllingPlayer() && obj->getControllingPlayer()->isPlayableSide() && isKnown( obj, me ) )
 			(obj->isKindOf( KINDOF_CAN_ATTACK ) ? defenses : buildings).push_back( { obj, *obj->getPosition(), cost } );
 	}
-	Player *enemy = player.getCurrentEnemy();
+	Player *const shooter = findNextShooter( player );
+	Player *enemy = shooter ? shooter : player.getCurrentEnemy();
 
 	for( const Ready &r : ready )
 	{

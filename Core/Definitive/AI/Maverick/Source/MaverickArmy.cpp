@@ -31,6 +31,7 @@
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Weapon.h"
 #include "Definitive/AI/Maverick/MaverickArmy.h"
+#include "Definitive/AI/Maverick/MaverickCapture.h"
 #include "Definitive/AI/Maverick/MaverickCare.h"
 #include "Definitive/AI/Maverick/MaverickGap.h"
 #include "Definitive/AI/Maverick/MaverickStrategy.h"
@@ -53,6 +54,8 @@ constexpr Real GATE_DISTANCE = 750.0f, DETOUR = 600.0f; // how far from the targ
 constexpr Real NEED = 5000.0f, NEED_PER_MINUTE = 500.0f, NEED_MOST = 15000.0f; // attacks with this strength
 constexpr Real COUNTER_ATTACK = 0.5f; // of that is enough while the enemy is weak after an attack of its own
 constexpr Real PATIENCE = 999.0f, PATIENCE_NEED = 0.6f; // seconds, afterwards less is enough
+constexpr Real GUARDS_IT = 450.0f; // an enemy so near to a building
+constexpr Real TO_LAUNCHER = 0.5f, LAUNCHER_NEED = 0.6f; // a super weapon that can soon be used: counts as so much nearer, so much less is enough for the attack
 constexpr Real TOWERS = 1.5f; // so much stronger than the known defences around the target
 constexpr Real REINFORCE = 0.6f; // of the need follows an attack that is on its way
 constexpr Real RETREAT = 1.1f; // turns round when the enemy is so much stronger
@@ -140,7 +143,7 @@ void MaverickArmy::update( const Situation &s )
 	for( Object *obj : found )
 	{
 		const ObjectID id = obj->getID();
-		if( id == s.capturer || (obj->getAI()->getMoodMatrixValue() & MM_Mood_Sleep) != 0 || s.care->has( id ) )
+		if( std::find( s.busy->begin(), s.busy->end(), id ) != s.busy->end() || (obj->getAI()->getMoodMatrixValue() & MM_Mood_Sleep) != 0 || s.care->has( id ) )
 			continue;
 		const auto old = std::find_if( m_soldiers.begin(), m_soldiers.end(), [id]( const Soldier &x ) { return x.id == id; } );
 		if( old != m_soldiers.end() )
@@ -221,13 +224,20 @@ void MaverickArmy::update( const Situation &s )
 
 	// 3. The target: the nearest building of the enemy that is known, those that earn or produce something first
 	const Storm *storm = stormAgainst( *s.player );
+	Bool launcher = FALSE;
+	const auto isLeft = [&]( const Enemy &e ) // soldiers take it, only who guards it is a target
+	{
+		return e.structure && s.capture->spares( *e.obj ) && std::none_of( enemies.begin(), enemies.end(), [&e]( const Enemy &x ) { return x.power > 0.0f && distance( x.pos, e.pos ) < GUARDS_IT; } );
+	};
 	const auto findTarget = [&]( const Coord3D &from )
 	{
+		launcher = FALSE;
 		Real best = 0.0f;
 		Bool any = FALSE;
 		for( const Enemy &e : enemies )
 		{
-			if( !e.structure || (enemy && e.obj->getControllingPlayer() != enemy) )
+			const Bool isLauncher = e.structure && e.obj->isKindOf( KINDOF_FS_SUPERWEAPON ) && secondsToShot( *e.obj ) < SHOT_IS_NEAR;
+			if( !e.structure || (enemy && e.obj->getControllingPlayer() != enemy && !isLauncher) || isLeft( e ) )
 				continue;
 			Real d = distance( from, e.pos );
 			if( e.obj->isKindOf( KINDOF_CASH_GENERATOR ) || e.obj->isKindOf( KINDOF_FS_SUPPLY_CENTER ) || e.obj->isKindOf( KINDOF_FS_FACTORY ) || e.obj->isKindOf( KINDOF_FS_POWER ) )
@@ -236,11 +246,14 @@ void MaverickArmy::update( const Situation &s )
 				d *= storm->toTechnology;
 			if( storm && (e.obj->isKindOf( KINDOF_FS_SUPPLY_DROPZONE ) || e.obj->isKindOf( KINDOF_FS_SUPPLY_CENTER )) )
 				d *= storm->toIncome;
+			if( isLauncher )
+				d *= TO_LAUNCHER;
 			if( !any || d < best )
 			{
 				any = TRUE;
 				best = d;
 				m_target = e.pos;
+				launcher = isLauncher;
 			}
 		}
 		if( !any )
@@ -311,7 +324,7 @@ void MaverickArmy::update( const Situation &s )
 			if( e.structure && e.power > 0.0f && distance( e.pos, m_target ) < LOCAL )
 				towers += e.power;
 		const Bool waited = now - m_since > (UnsignedInt)(PATIENCE * LOGICFRAMES_PER_SECOND);
-		if( threat < reserve * 0.25f && (reserve >= std::max( need * (waited ? PATIENCE_NEED : 1.0f), towers * TOWERS ) || (m_repelled > 1500.0f && reserve > std::max( need * COUNTER_ATTACK, towers * TOWERS ))) )
+		if( threat < reserve * 0.25f && (reserve >= std::max( need * (waited ? PATIENCE_NEED : 1.0f) * (launcher ? LAUNCHER_NEED : 1.0f), towers * TOWERS ) || (m_repelled > 1500.0f && reserve > std::max( need * COUNTER_ATTACK, towers * TOWERS ))) )
 		{
 			send();
 			setState( ADVANCE, now );
@@ -355,7 +368,7 @@ void MaverickArmy::update( const Situation &s )
 				send();
 			if( m_state == ADVANCE && (m_haveGate ? distance( front, m_gate ) < 350.0f || now - m_since > 120 * LOGICFRAMES_PER_SECOND : middle < ASSAULT_DISTANCE) )
 				setState( ASSAULT, now );
-			if( middle < ASSAULT_DISTANCE && std::none_of( enemies.begin(), enemies.end(), [this]( const Enemy &e ) { return e.structure && distance( e.pos, m_target ) < 10.0f; } ) )
+			if( middle < ASSAULT_DISTANCE && std::none_of( enemies.begin(), enemies.end(), [&]( const Enemy &e ) { return e.structure && distance( e.pos, m_target ) < 10.0f && !isLeft( e ); } ) )
 			{
 				m_caution = std::max<Real>( 1.0f, m_caution * 0.95f ); // the target is gone, on to the next one
 				findTarget( front );

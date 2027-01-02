@@ -954,7 +954,7 @@ void SpawnBehavior::computeAggregateStates()
 	if ( SomebodyIsSelected && ( ! obj->getDrawable()->isSelected() || SomebodyIsNotSelected ) )
 	{
 		GameMessage *teamMsg = TheMessageStream->appendMessage( GameMessage::MSG_CREATE_SELECTED_GROUP );
-		teamMsg->appendBooleanArgument( FALSE );// not creating new team so pass false
+		teamMsg->appendBooleanArgument( FALSE );// not creating new team so pass false. Only once: behind it there are only objects, zhm.py takes nothing else
 
 		if ( SomebodyIsNotSelected ) // lets select everybody
 		{
@@ -971,7 +971,6 @@ void SpawnBehavior::computeAggregateStates()
 					{
 						TheInGameUI->selectDrawable( spawnDraw );
 						TheInGameUI->setDisplayedMaxWarning( FALSE );
-						teamMsg->appendBooleanArgument( FALSE );// not creating new team so pass false
 						teamMsg->appendObjectIDArgument( currentSpawn->getID() );
 					}
 				}
@@ -982,7 +981,6 @@ void SpawnBehavior::computeAggregateStates()
 		{
 			TheInGameUI->selectDrawable( obj->getDrawable() );
 			TheInGameUI->setDisplayedMaxWarning( FALSE );
-			teamMsg->appendBooleanArgument( FALSE );// not creating new team so pass false
 			teamMsg->appendObjectIDArgument( obj->getID() );
 		}
 

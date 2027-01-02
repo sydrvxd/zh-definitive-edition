@@ -1641,6 +1641,14 @@ UnicodeString GameTextManager::fetch( const Char *label, Bool *exists )
 			return s_reflections;
 		}
 
+		if ( stricmp(label, "GUI:LookForUpdates") == 0 )
+		{
+			if ( exists )
+				*exists = TRUE;
+			static UnicodeString s_text(L"Look for a new Version at the Start (asks zh-definitive.de)");
+			return s_text;
+		}
+
 		if ( stricmp(label, "GUI:ShowFPS") == 0 )
 		{
 			if ( exists )

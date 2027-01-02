@@ -11,6 +11,7 @@ set(COREI_GOOGLETEST_SRC
     Definitive/Drivers/MetalDriverTest.cpp
     Definitive/Drivers/OpenGLDriverTest.cpp
     Definitive/Drivers/VulkanDriverTest.cpp
+    Definitive/Platform/UpdateTest.cpp
     GameEngine/Common/AsciiStringTest.cpp
     GameEngine/Common/BIGFileSystemTest.cpp
     GameEngine/Common/FileSystemTest.cpp

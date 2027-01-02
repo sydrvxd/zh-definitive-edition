@@ -37,7 +37,9 @@
 #include "Definitive/AI/Maverick/MaverickHeroes.h"
 #include "Definitive/AI/Maverick/MaverickPowers.h"
 #include "Definitive/AI/Maverick/MaverickProduction.h"
+#include "Definitive/AI/Maverick/MaverickRaid.h"
 #include "Definitive/AI/Maverick/MaverickResearch.h"
+#include "Definitive/AI/Maverick/MaverickWatch.h"
 
 namespace Definitive
 {
@@ -69,6 +71,7 @@ public:
 	virtual Bool scoresEnemies() const override { return TRUE; }
 	virtual Real scoreEnemyForAcquire( const AISkirmishPlayer &skirmish, Player *enemy, Real distSqr, Bool inBadShape ) const override;
 
+	virtual Bool spares( const Object &building ) const override { return m_capture.spares( building ); }
 	virtual void xferPlayerState( Xfer *xfer, XferVersion version ) override;
 	virtual void xferSkirmishState( Xfer *xfer, XferVersion version ) override;
 
@@ -89,6 +92,8 @@ private:
 	MaverickCare m_care;
 	MaverickFocus m_focus;
 	MaverickCapture m_capture;
+	MaverickRaid m_raid;
+	MaverickWatch m_watch;
 	// GeneralsX @bugfix fbraz3 19/12/2026 Frame when Maverick may begin offensive actions in General's Challenge
 	UnsignedInt m_challengeOffenseReadyFrame = 0;
 	UnsignedInt m_hopelessSinceFrame = 0;

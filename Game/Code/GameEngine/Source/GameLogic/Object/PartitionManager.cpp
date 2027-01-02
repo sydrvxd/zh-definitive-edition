@@ -5157,7 +5157,7 @@ Bool PartitionFilterRejectBuildings::allow( Object *other )
 
 	// if I am a computer-controlled opponent, auto-acquire enemy buildings (if we can see them!)
 	if (m_acquireEnemies)
-		return true;
+		return !(other->isKindOf(KINDOF_TECH_BUILDING) && myPlayer->spares(*other));
 
 	if (other->isKindOf( KINDOF_FS_BASE_DEFENSE))
 	{

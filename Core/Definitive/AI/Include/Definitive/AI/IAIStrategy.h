@@ -87,6 +87,8 @@ public:
 	virtual Bool scoresEnemies() const = 0; // FALSE: the enemy is chosen like in the original, the next one is not asked
 	virtual Real scoreEnemyForAcquire( const AISkirmishPlayer &skirmish, Player *enemy, Real distSqr, Bool inBadShape ) const = 0;
 
+	virtual Bool spares( const Object & ) const { return FALSE; } // a building of an enemy the troops do not destroy, because soldiers are going to take it
+
 	virtual void xferPlayerState( Xfer *xfer, XferVersion version ) = 0;
 	virtual void xferSkirmishState( Xfer *xfer, XferVersion version ) = 0;
 };

@@ -72,6 +72,7 @@ public:
 	AsciiString getLANDiscoveryPeers() const;
 	Bool getArchiveReplaysEnabled() const;
 	Bool getMatchLogEnabled() const; ///< see MatchLog.h, on when nothing else is chosen
+	Bool getLookForUpdates() const; ///< asks the website for the newest version when the main menu opens, see Platform/Update.h
 	AsciiString getShareCode() const; ///< letters and digits, only needed when the website does not take shared matches from everybody
 	Bool getAlternateMouseModeEnabled();
 	Bool getRightMouseScrollWithAlternateMouseEnabled() const;
@@ -205,6 +206,7 @@ public:
 	void setAirUnitGroundIndicator(Bool val);
 	void setPicturePhysics(Bool val);
 	void setShowFPS(Bool val);
+	void setLookForUpdates(Bool val);
 
 	// GeneralsX @feature Mr. Meeseeks 12/06/2026 Audio driver selection preference
 	AsciiString getAudioDriver() const;

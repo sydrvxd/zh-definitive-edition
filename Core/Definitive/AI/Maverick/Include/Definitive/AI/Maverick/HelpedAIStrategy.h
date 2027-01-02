@@ -45,6 +45,7 @@ public:
 
 	virtual const char *getName() const override { return "Helped scripts"; }
 	virtual void onUpdate( AIPlayer &ai ) override;
+	virtual Bool spares( const Object &building ) const override { return m_capture.spares( building ); }
 	virtual void xferPlayerState( Xfer *xfer, XferVersion version ) override;
 
 private:

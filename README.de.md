@@ -39,12 +39,24 @@ Ohne Fenster: `/S "/D=Ordner" "/GAME=Ordner des Originalspiels"`, alle Angaben u
 
     pwsh Tests/Setup/setup.ps1 -Setup <Datei> -Original <Originalspiel> -Work <leerer Ordner>
     pwsh Tests/Setup/net.ps1 -Setup <Datei> -Original <Originalspiel> -Work <anderer leerer Ordner>   # Laden aus dem Netz, gleichzeitig möglich
+    pwsh Tests/Setup/update.ps1 -Setup <Datei> -Original <Originalspiel> -Work <anderer leerer Ordner>   # der Knopf im Hauptmenü, siehe unten
 
 Die Packs enthalten auch Teile des Originalspiels (Knochen, Bewegungen, überarbeitete Bilder). [EA erlaubt das in Mods](https://www.ea.com/games/command-and-conquer/news/modding-faq), solange sie kostenlos sind. Nicht erlaubt sind Musik, Logos und Marken von EA, und fremde Mods gehören auch nicht hinein. `python Tools/Setup/nologos.py <Pictures.pack> <neue Datei>` nimmt die Logos heraus, das Skript prüft das. Auf die Webseite gehört ganz oben der Satz „EA has not endorsed and does not support this product.“ Neben das Setup legt das Skript den Quellcode desselben Standes und den von FFmpeg, beides gehört laut Lizenz an dieselbe Stelle wie der Download.
 
+## Hinweis auf eine neue Version
+
+Das installierte Spiel lädt einmal je Start `https://zh-definitive.de/update.txt` (`Platform/Update.h`) und zeigt im Hauptmenü einen Knopf, wenn es eine neuere Version gibt. Dabei wird nichts über den Spieler mitgeschickt, die Webseite sieht nur die IP-Adresse, wie bei jedem Aufruf. Abschalten lässt es sich unter „Definitive Edition“, „Interface“ oder mit `LookForUpdates = no` in der Options.ini. Testläufe und selbst gebaute Spiele ohne Setup fragen nie nach.
+Auf Knopfdruck lädt das Spiel das neue Setup, prüft es und beendet sich. Das Setup ersetzt die Dateien (`/UPDATE`) und startet das Spiel wieder.
+
+Der Text ist mit einem privaten Schlüssel unterschrieben (ECDSA P-256), der öffentliche steht in `Update.cpp`. Ohne gültige Unterschrift liest das Spiel nichts davon, und es startet nur die Datei mit der Länge und dem SHA-256-Wert aus diesem Text. Wer die Webseite oder den Download verändert, kann deshalb niemandem ein anderes Programm unterschieben. Ältere Versionen bietet das Spiel nie an. Der private Schlüssel gehört weder in dieses Projekt noch auf die Webseite.
+
+    pwsh Tools/Setup/update.ps1 -Setup <neues Setup> -Key <privater Schlüssel> -Out update.txt
+
+Die Datei darf erst auf die Webseite, wenn das Setup herunterzuladen ist.
+
 ## Protokoll jeder Partie
 
-Jede Partie gegen den Computer oder im Netz hinterlässt eine Datei in `MatchLogs` (`MatchLog.h`): die Aufzeichnung ohne Namen, Adressen und Uhrzeit und alle 30 Sekunden, was jeder Spieler hat. `python Tools/MatchLog/matchlog.py show|builds|table|replay|check <Datei>` liest sie, `check` rechnet die Partie mit demselben Programmstand nach. Von selbst wird nichts verschickt.
+Jede Partie gegen den Computer oder im Netz hinterlässt eine Datei in `MatchLogs` (`MatchLog.h`): die Aufzeichnung ohne Namen, Adressen und Uhrzeit und alle 30 Sekunden, was jeder Spieler hat. `python Tools/MatchLog/matchlog.py show|builds|table|replay|check <Datei>` liest sie, `check` rechnet die Partie mit demselben Programmstand nach. Von selbst wird keine Partie verschickt.
 
 Der Knopf „Share match“ auf dem Ergebnisbildschirm schickt die Partie nach einer Rückfrage an `https://zh-definitive.de/api/match` (`MatchShare.h`), und zwar nur als Zahlen: ohne Namen, ohne Texte, ohne Dateiformat, in dem etwas anderes Platz hätte. Die Form steht in `Tools/MatchLog/zhm.py`.
 
@@ -90,6 +102,7 @@ Nicht gesetzte Variablen findet ein zweites Programm, in dem jede lokale Variabl
 | `regression.ps1` | Gespeicherte Partien: alle Seiten und Generäle, 31 Karten, alle Stufen der Computergegner, dazu 6 aufgezeichnete Partien zweier Personen. `-Only defcon*` spielt eine Auswahl, `-Accept` übernimmt neue Werte nach einer gewollten Änderung. Einzelheiten in `Tests/Replays/README.md` |
 | `duel.ps1` | Zwei Stufen der Computergegner gegeneinander, zwölf Armeen mit getauschten Plätzen: wer gewinnt, was gebaut und zerstört wird |
 | `conditions.ps1` | Dieselbe Partie unter Bedingungen, die nichts ändern dürfen: Fenster, Auflösung, Grafikoptionen, Bilderpakete, Last, Paketverlust, eine andere Partie davor im selben Programm. `pair-...` vergleicht zwei Spieler mit verschiedenen Bedingungen. Alles mit `window` braucht die Grafikkarte |
+| `mouse.ps1` | Klickt mit beiden Maustasten auf eine Einheit und auf den Boden, mit beiden Einstellungen für Befehle (Optionen, „Right Click Gives Orders“), und schaltet die Einstellung dazwischen im Menü um. |
 | `endurance.ps1` | Lange Partien mit 8 Spielern, zeigt Speicher und Tempo im Verlauf. `-Pair` spielt zu zweit mit Reparaturen eines großen Spielstands |
 | `bones.py <Originalspiel> <Paket>` | Vergleicht die Knochen neuer Modelle mit den alten. Docks, Ausgänge und Mündungen kommen aus den Modellen: Weicht ein Knochen ab, laufen Partien mit und ohne Paket auseinander |
 | `crash.py <Datei.dmp>` | Fehler, Funktion und Aufrufkette aus einem Absturzbericht (`CrashDumps` im Ordner für Einstellungen) |

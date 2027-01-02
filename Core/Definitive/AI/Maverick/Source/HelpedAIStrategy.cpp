@@ -90,20 +90,22 @@ void HelpedAIStrategy::onUpdate( AIPlayer &ai )
 		return;
 	m_care.update( player, ai.m_baseCenter );
 	m_heroes.update( player, ai.m_baseCenter, m_care, FALSE );
-	m_capture.update( player, ai.m_baseCenter, FALSE );
+	std::vector<ObjectID> busy;
+	m_capture.update( player, ai.m_baseCenter, FALSE, 0, busy );
+	m_capture.addBusy( busy );
 	SpreadFrame::Step step( "army" );
 	const std::vector<const Team *> assembling = ai.getAssemblingTeams();
-	m_army.update( { &player, ai.m_baseCenter, ai.m_baseRadius, assembling.data(), (Int)assembling.size(), m_capture.getSoldier(), &m_care } );
+	m_army.update( { &player, ai.m_baseCenter, ai.m_baseRadius, assembling.data(), (Int)assembling.size(), &busy, &m_capture, &m_care } );
 }
 
-void HelpedAIStrategy::xferPlayerState( Xfer *xfer, XferVersion )
+void HelpedAIStrategy::xferPlayerState( Xfer *xfer, XferVersion version )
 {
 	m_army.xfer( xfer );
 	m_production.xfer( xfer );
 	m_heroes.xfer( xfer );
 	m_heroes.xferReserve( xfer );
 	m_care.xfer( xfer );
-	m_capture.xfer( xfer );
+	m_capture.xfer( xfer, version >= 10 );
 	m_base.xfer( xfer );
 	m_research.xfer( xfer );
 	xfer->xferUnsignedInt( &m_nextBuilder );

@@ -104,42 +104,91 @@ int getSystemRAMMB()
 #endif
 }
 
+#ifdef _WIN32
+namespace
+{
+/// One request to a website, without cookies and sign-in. With https the certificate of the server must be valid.
+struct Request
+{
+	HINTERNET session = nullptr, connection = nullptr, handle = nullptr;
+
+	Request(const wchar_t *verb, const char *url, DWORD without)
+	{
+		const std::wstring address(url, url + strlen(url)); // plain letters only
+		wchar_t host[256], path[1024];
+		URL_COMPONENTS parts = {sizeof(parts)};
+		parts.lpszHostName = host;
+		parts.dwHostNameLength = 256;
+		parts.lpszUrlPath = path;
+		parts.dwUrlPathLength = 1024;
+		if (!WinHttpCrackUrl(address.c_str(), 0, 0, &parts))
+			return;
+		session = WinHttpOpen(L"ZHDefinitive", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+		connection = session ? WinHttpConnect(session, host, parts.nPort, 0) : nullptr;
+		handle = connection ? WinHttpOpenRequest(connection, verb, path, nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, parts.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0) : nullptr;
+		if (!handle)
+			return;
+		without |= WINHTTP_DISABLE_COOKIES | WINHTTP_DISABLE_AUTHENTICATION;
+		WinHttpSetOption(handle, WINHTTP_OPTION_DISABLE_FEATURE, &without, sizeof(without));
+		DWORD policy = WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP;
+		WinHttpSetOption(handle, WINHTTP_OPTION_REDIRECT_POLICY, &policy, sizeof(policy));
+	}
+	~Request()
+	{
+		for (const HINTERNET each : {handle, connection, session})
+			if (each)
+				WinHttpCloseHandle(each);
+	}
+	Request(const Request &) = delete;
+	Request &operator=(const Request &) = delete;
+
+	/// Returns the status, or 0 without a connection.
+	int send(const std::wstring &headers, const void *data = nullptr, DWORD size = 0)
+	{
+		DWORD answer = 0, length = sizeof(answer);
+		return handle && WinHttpSendRequest(handle, headers.c_str(), static_cast<DWORD>(-1), const_cast<void *>(data), size, size, 0) && WinHttpReceiveResponse(handle, nullptr) &&
+			WinHttpQueryHeaders(handle, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &answer, &length, WINHTTP_NO_HEADER_INDEX) ? static_cast<int>(answer) : 0;
+	}
+};
+} // namespace
+#endif
+
 int postData(const char *url, const void *data, size_t size, const char *code)
 {
-	int status = 0;
 #ifdef _WIN32
-	const std::wstring address(url, url + strlen(url)); // plain letters only
-	wchar_t host[256], path[256];
-	URL_COMPONENTS parts = {sizeof(parts)};
-	parts.lpszHostName = host;
-	parts.dwHostNameLength = 256;
-	parts.lpszUrlPath = path;
-	parts.dwUrlPathLength = 256;
-	if (size > 0x7fffffff || !WinHttpCrackUrl(address.c_str(), 0, 0, &parts))
+	Request request(L"POST", url, WINHTTP_DISABLE_REDIRECTS);
+	if (!request.handle || size > 0x7fffffff)
 		return 0;
-	const bool isSecure = parts.nScheme == INTERNET_SCHEME_HTTPS;
-	const HINTERNET session = WinHttpOpen(L"ZHDefinitive", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-	const HINTERNET connection = session ? WinHttpConnect(session, host, parts.nPort, 0) : nullptr;
-	const HINTERNET request = connection ? WinHttpOpenRequest(connection, L"POST", path, nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, isSecure ? WINHTTP_FLAG_SECURE : 0) : nullptr;
-	if (request)
-	{
-		DWORD without = WINHTTP_DISABLE_REDIRECTS | WINHTTP_DISABLE_COOKIES | WINHTTP_DISABLE_AUTHENTICATION;
-		WinHttpSetOption(request, WINHTTP_OPTION_DISABLE_FEATURE, &without, sizeof(without));
-		WinHttpSetTimeouts(request, 5000, 5000, 10000, 5000);
-		std::wstring headers = L"Content-Type: application/octet-stream\r\n";
-		if (*code)
-			headers += L"X-Code: " + std::wstring(code, code + strlen(code)) + L"\r\n";
-		DWORD answer = 0, length = sizeof(answer);
-		if (WinHttpSendRequest(request, headers.c_str(), static_cast<DWORD>(-1), const_cast<void *>(data), static_cast<DWORD>(size), static_cast<DWORD>(size), 0) &&
-			WinHttpReceiveResponse(request, nullptr) &&
-			WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &answer, &length, WINHTTP_NO_HEADER_INDEX))
-			status = static_cast<int>(answer);
-	}
-	for (const HINTERNET handle : {request, connection, session})
-		if (handle)
-			WinHttpCloseHandle(handle);
+	WinHttpSetTimeouts(request.handle, 5000, 5000, 10000, 5000);
+	std::wstring headers = L"Content-Type: application/octet-stream\r\n";
+	if (*code)
+		headers += L"X-Code: " + std::wstring(code, code + strlen(code)) + L"\r\n";
+	return request.send(headers, data, static_cast<DWORD>(size));
+#else
+	return 0;
 #endif
-	return status;
+}
+
+int getData(const char *url, unsigned long long from, const std::function<bool(int status, const void *data, size_t size)> &take)
+{
+#ifdef _WIN32
+	Request request(L"GET", url, 0);
+	if (!request.handle)
+		return 0;
+	WinHttpSetTimeouts(request.handle, 5000, 5000, 10000, 15000);
+	const int status = request.send(from ? L"Range: bytes=" + std::to_wstring(from) + L"-\r\n" : L"Accept: */*\r\n");
+	if (status != 200 && status != 206)
+		return status;
+	std::string piece(1 << 16, '\0');
+	for (DWORD size = 0; WinHttpReadData(request.handle, piece.data(), static_cast<DWORD>(piece.size()), &size);)
+	{
+		if (size == 0)
+			return status;
+		if (!take(status, piece.data(), size))
+			return 0;
+	}
+#endif
+	return 0;
 }
 
 } // namespace Platform

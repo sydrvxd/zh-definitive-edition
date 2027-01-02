@@ -1238,4 +1238,3 @@ target_link_libraries(corei_gameengine_public INTERFACE
     $<$<BOOL:${SAGE_USE_GAMESPY}>:gamespy::gamespy>
     stlport
 )
-# GeneralsX @refactor Mr. Meeseeks 21/12/2026 UpdateChecker moved to Core/Definitive/Services/UpdateChecker/

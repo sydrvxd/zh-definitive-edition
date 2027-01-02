@@ -3,6 +3,7 @@
 # Public OS utility library (links SDL3 PRIVATE so SDL3 headers never leak into GameEngine)
 add_library(core_gx_platform_os STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/SDL3/Source/PlatformOS.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/SDL3/Source/Update.cpp
 )
 
 target_include_directories(core_gx_platform_os
@@ -19,7 +20,7 @@ else()
 endif()
 
 if(WIN32)
-    target_link_libraries(core_gx_platform_os PRIVATE winhttp) # postData
+    target_link_libraries(core_gx_platform_os PRIVATE winhttp bcrypt) # postData, Update
 endif()
 
 # Public facade target (zero SDL3 header exposure)

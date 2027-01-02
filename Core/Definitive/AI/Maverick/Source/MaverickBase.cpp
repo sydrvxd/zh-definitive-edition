@@ -53,6 +53,9 @@ constexpr Real RADIUS = 500.0f; // the base without the supply centers further a
 constexpr Real DANGER = 350.0f; // nobody builds so near to an armed enemy
 constexpr Real LANE = 30.0f; // stays free between two buildings
 constexpr Real SUPPLY_NEAR = 250.0f; // a center so near to a source fetches from it
+constexpr Real POWER_APART = 330.0f; // between two power plants, so one strike does not take all of them
+constexpr Int SPARE_POWER = 360; // from this second on there is one power plant more than needed
+constexpr Real GUARDED = 1300.0f; // derricks so near get defences as well
 constexpr Int TRIES = 40; // places that are looked at in one turn
 constexpr Int PER_BUILDER = 5000; // one builder more for so much money that lies around
 constexpr Int RICH = 3000; // so much more than the price: nobody needs to save for it any more
@@ -138,7 +141,7 @@ void MaverickBase::begin( Player &player )
 }
 
 // Everything the base has, and what is known about the others
-void MaverickBase::look( Player &player )
+void MaverickBase::look( Player &player, ObjectID away )
 {
 	const Int me = player.getPlayerIndex();
 	m_buildings.clear();
@@ -149,6 +152,7 @@ void MaverickBase::look( Player &player )
 	m_centers.clear();
 	m_threats.clear();
 	m_taken.clear();
+	m_derricks.clear();
 	std::fill( m_count, m_count + ROLES, 0 );
 	std::fill( m_ready, m_ready + ROLES, 0 );
 	m_selling = FALSE;
@@ -171,13 +175,15 @@ void MaverickBase::look( Player &player )
 					continue;
 				}
 				m_buildings.push_back( obj );
+				if( obj->isKindOf( KINDOF_TECH_BUILDING ) && obj->findUpdateModule( NAMEKEY( "AutoDepositUpdate" ) ) )
+					m_derricks.push_back( obj );
 				if( obj->isKindOf( KINDOF_FS_INTERNET_CENTER ) && obj->getContain() )
 					m_count[ (Int)Role::Hacker ] += obj->getContain()->getContainCount();
 				if( ProductionUpdateInterface *production = obj->isKindOf( KINDOF_FS_BARRACKS ) ? obj->getProductionUpdateInterface() : nullptr )
 					for( const ProductionEntry *entry = production->firstProduction(); entry; entry = production->nextProduction( entry ) )
 						m_count[ (Int)Role::Hacker ] += entry->getProductionObject() && entry->getProductionObject()->isKindOf( KINDOF_MONEY_HACKER );
 			}
-			else if( obj->getAI() && !obj->isContained() )
+			else if( obj->getAI() && !obj->isContained() && obj->getID() != away )
 			{
 				m_count[ (Int)Role::Hacker ] += obj->isKindOf( KINDOF_MONEY_HACKER );
 				if( obj->isKindOf( KINDOF_DOZER ) && !isGathering( obj ) )
@@ -424,6 +430,18 @@ Role MaverickBase::choose( Player &player, Bool &urgent )
 		return Role::Command;
 
 	const Strategy &strategy = strategyOf( player );
+	if( TheGameLogic->getFrame() > seconds( SPARE_POWER ) && canHave( Role::Power, player ) && m_count[ (Int)Role::Power ] == m_ready[ (Int)Role::Power ] )
+	{
+		Int most = 0;
+		for( const Object *b : m_buildings )
+			if( b->isKindOf( KINDOF_FS_POWER ) )
+				most = std::max( most, b->getTemplate()->getEnergyProduction() );
+		if( player.getEnergy()->getProduction() < player.getEnergy()->getConsumption() + most )
+		{
+			urgent = FALSE;
+			return Role::Power; // one may be lost
+		}
+	}
 	Int number = 0;
 	for( const Step &step : strategy.steps )
 	{
@@ -513,6 +531,11 @@ Bool MaverickBase::findPlace( const ThingTemplate &kind, Role role, Player &play
 		look( m_home );
 		for( const Center &center : m_centers )
 			look( *center.building->getPosition() );
+		for( const Object *derrick : m_derricks )
+			if( distance( *derrick->getPosition(), m_home ) < GUARDED && distance( *derrick->getPosition(), m_home ) < distance( *derrick->getPosition(), enemy ) )
+				look( *derrick->getPosition() );
+		if( m_blind )
+			middle = m_blindPlace;
 		from = 80.0f;
 		to = 260.0f;
 		step = 30.0f;
@@ -537,6 +560,10 @@ Bool MaverickBase::findPlace( const ThingTemplate &kind, Role role, Player &play
 			spot.cost -= forward * (x * toEnemy.x + y * toEnemy.y);
 			if( role == Role::Supply )
 				spot.cost += 0.15f * distance( spot.pos, m_home );
+			if( role == Role::Power )
+				for( const Object *b : m_buildings )
+					if( b->isKindOf( KINDOF_FS_POWER ) )
+						spot.cost += 2.0f * std::max( 0.0f, POWER_APART - distance( *b->getPosition(), spot.pos ) );
 			spots.push_back( spot );
 		}
 	}
@@ -613,11 +640,11 @@ void MaverickBase::sellFor( Int missing, const Player &player )
 	}
 }
 
-void MaverickBase::update( Player &player )
+void MaverickBase::update( Player &player, ObjectID away )
 {
 	if( !isTurn( m_next, LOGICFRAMES_PER_SECOND, player, Part::Base ) )
 		return;
-	look( player );
+	look( player, away );
 	m_share = strategyOf( player ).shareOfBase;
 	const Int earned = player.getScoreKeeper()->getTotalMoneyEarned();
 	addIncome( earned - m_earned );
@@ -689,7 +716,7 @@ void MaverickBase::help( Player &player, UnsignedInt from, Int money, Int most )
 		return;
 	if( m_radius == 0.0f )
 		begin( player );
-	look( player );
+	look( player, INVALID_ID );
 	m_reserve = 0;
 	if( !player.getCanBuildBase() )
 		return;

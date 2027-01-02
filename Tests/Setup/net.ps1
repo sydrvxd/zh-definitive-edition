@@ -33,8 +33,8 @@ try {
 	Mode 'ok'; $c = Install "$Work\d" $dead; Test 'no connection: says so, nothing left over' ($c -eq 11 -and -not (Test-Path "$Work\d")) "exit code $c"
 	$c = Install "$Work\d" "$from /OFFLINE"; Test 'not allowed to load: names the files' ($c -eq 11 -and (Logged 'Data-1\.bin') -and (Sent) -eq 0 -and -not (Test-Path "$Work\d")) "exit code $c"
 
-	$half = [int]($all / 2e6); Mode "stop$half"; $c = Install "$Work\e"; $kept = PartSize "$Work\e"
-	Test 'line dead in the middle: keeps what is there' ($c -eq 11 -and $kept -gt 0 -and -not (Get-ChildItem "$Work\e" -Recurse -File | Where-Object Extension -ne '.part')) "exit code $c, $kept bytes"
+	$late = [int]($all * 0.75 / 1e6); Mode "stop$late"; $c = Install "$Work\e"; $kept = PartSize "$Work\e"
+	Test 'line dead in the middle: keeps what is there' <# four blocks are loaded at once and only whole ones stay, so not earlier #> ($c -eq 11 -and $kept -gt 0 -and -not (Get-ChildItem "$Work\e" -Recurse -File | Where-Object Extension -ne '.part')) "exit code $c, $kept bytes"
 	$f = Get-ChildItem "$Work\e\Packs\*.part" | Sort-Object Length | Select-Object -Last 1; $w = [IO.File]::Open($f.FullName, 'Open', 'ReadWrite'); $w.Position = $w.Length; $w.Write([byte[]]::new(5000000), 0, 5000000); $w.Dispose() # half a block, as after a power failure
 	Mode 'ok'; $c = Install "$Work\e"; Test 'next time: loads only the rest' ($c -eq 0 -and "$(Tree "$Work\e")" -eq "$right" -and (Sent) -lt $all) "exit code $c, $(Sent) of $all bytes"
 

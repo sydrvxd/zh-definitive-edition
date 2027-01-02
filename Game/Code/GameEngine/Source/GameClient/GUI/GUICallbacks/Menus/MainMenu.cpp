@@ -85,12 +85,7 @@
 
 #include "GameClient/InGameUI.h"
 
-// GeneralsX @feature BenderAI 21/04/2026 In-game update checker for tagged release builds
-#ifdef SAGE_UPDATE_CHECK
-#include "Definitive/Services/UpdateChecker.h"
-#include "GameClient/GadgetPushButton.h"
-#include "Platform/PlatformOS.h"
-#endif
+#include "GameClient/UpdateNotice.h"
 
 // GeneralsX @feature GeneralsOnline NGMP browser-based login
 #ifdef SAGE_USE_NGMP
@@ -180,19 +175,6 @@ static GameWindow *buttonMOTD = nullptr;
 static GameWindow *buttonWorldBuilder = nullptr;
 static GameWindow *mainMenuMovie = nullptr;
 static GameWindow *getUpdate = nullptr;
-#ifdef SAGE_UPDATE_CHECK
-static GameWindow *updateNotifyButton = nullptr;  // GeneralsX @feature BenderAI 21/04/2026 Dynamically created update notification button
-static AsciiString s_updateLatestTag;             // Tag of available update
-#if defined(SAGE_USE_NGMP)
-// GeneralsX @feature fbraz3 07/10/2026 Online flow update check gating and cancellation handling
-static Bool s_waitingUpdateCheckBeforeOnline = FALSE;
-static void cancelUpdateCheckBeforeOnline()
-{
-	s_waitingUpdateCheckBeforeOnline = FALSE;
-	ClearGSMessageBoxes();
-}
-#endif
-#endif
 static GameWindow *buttonTRAINING = nullptr;
 static GameWindow *buttonChallenge = nullptr;
 static GameWindow *buttonUSA = nullptr;
@@ -968,10 +950,7 @@ void MainMenuInit( WindowLayout *layout, void *userData )
 	}
 	/**/
 
-	// GeneralsX @feature BenderAI 21/04/2026 Start background GitHub release check for tagged builds
-#ifdef SAGE_UPDATE_CHECK
-	UpdateChecker::start();
-#endif
+	UpdateNotice_init( parentMainMenu );
 
 #if defined(SAGE_USE_GAMESPY)
 	if (TheGameSpyPeerMessageQueue && !TheGameSpyPeerMessageQueue->isConnected())
@@ -1044,22 +1023,7 @@ void MainMenuShutdown( WindowLayout *layout, void *userData )
 	// GeneralsX @bugfix fbraz3 12/05/2026 Collapse difficulty panel geometry before destroying injected AI buttons so reused layouts do not accumulate offsets
 	destroyDifficultyMenuCustomAIButtons();
 
-#ifdef SAGE_UPDATE_CHECK
-	// GeneralsX @bugfix BenderAI 21/04/2026 Destroy the update notification button on
-	// shutdown so the pointer cannot dangle if the main menu is reopened in the same session.
-	if (updateNotifyButton)
-	{
-		TheWindowManager->winDestroy(updateNotifyButton);
-		updateNotifyButton = nullptr;
-	}
-#if defined(SAGE_USE_NGMP)
-	if (s_waitingUpdateCheckBeforeOnline)
-	{
-		s_waitingUpdateCheckBeforeOnline = FALSE;
-		ClearGSMessageBoxes();
-	}
-#endif
-#endif
+	UpdateNotice_shutdown();
 
 #if defined(SAGE_USE_GAMESPY)
 	CancelPatchCheckCallback();
@@ -1239,100 +1203,11 @@ void MainMenuUpdate( WindowLayout *layout, void *userData )
 	}
 #endif
 
-	// GeneralsX @feature BenderAI 21/04/2026 Poll background update check; create dynamic button when update found
-#ifdef SAGE_UPDATE_CHECK
-	if (updateNotifyButton == nullptr)
+	if (UpdateNotice_update(!notShown && !justEntered))
 	{
-		const char* latestTag = nullptr;
-		if (UpdateChecker::poll(&latestTag) && latestTag != nullptr && TheDisplay && parentMainMenu)
-		{
-			s_updateLatestTag = latestTag;
-
-			const Int btnW = 260;
-			const Int btnH = 26;
-			const Int margin = 8;
-			// GeneralsX @feature ClaudeCode 22/11/2026 Relative to the main menu parent, which spans the UI layout rect.
-			const Int x = TheDisplay->getUILayoutWidth()  - btnW - margin;
-			const Int y = TheDisplay->getHeight() - btnH - margin;
-
-			WinInstanceData instData;
-			instData.init();
-			BitSet(instData.m_style, GWS_PUSH_BUTTON | GWS_MOUSE_TRACK);
-
-			UnicodeString btnText;
-			btnText.format(L"Update available: %hs - click to download", latestTag);
-			instData.setTooltipText(btnText);
-
-			AsciiString labelKey = "DefinitiveUpdateNotify";
-			instData.m_textLabelString = labelKey;
-
-			updateNotifyButton = TheWindowManager->gogoGadgetPushButton(
-				parentMainMenu,
-				WIN_STATUS_ENABLED,
-				x, y, btnW, btnH,
-				&instData, nullptr, TRUE);
-
-			if (updateNotifyButton)
-			{
-				int baseSize = 10;
-				float scaleY = TheDisplay ? ((float)TheDisplay->getHeight() / 600.0f) : 1.0f;
-				int scaledSize = (scaleY > 1.0f) ? (int)(baseSize * scaleY * 0.70f) : baseSize;
-				if (scaledSize < baseSize) scaledSize = baseSize;
-				GameFont* font = TheWindowManager->winFindFont("Arial", scaledSize, FALSE);
-				if (font)
-					updateNotifyButton->winSetFont(font);
-
-				UnicodeString displayText;
-				displayText.format(L"Update available: %hs", latestTag);
-				GadgetButtonSetText(updateNotifyButton, displayText);
-			}
-		}
+		quitCallback(); // the setup waits for that
+		return;
 	}
-
-#if defined(SAGE_USE_NGMP)
-	// GeneralsX @feature fbraz3 07/10/2026 Poll pending update check before transitioning to Online
-	if (s_waitingUpdateCheckBeforeOnline)
-	{
-		if (UpdateChecker::isDone())
-		{
-			s_waitingUpdateCheckBeforeOnline = FALSE;
-			ClearGSMessageBoxes();
-
-			if (UpdateChecker::hasUpdate())
-			{
-				UnicodeString msg(L"A newer version of Definitive is available. You must update before playing online.");
-				const char* tag = UpdateChecker::getLatestTag();
-				if (tag && tag[0] != '\0')
-				{
-					char buf[256];
-					snprintf(buf, sizeof(buf), "A newer version of Definitive (%s) is available. You must update before playing online.", tag);
-					msg = NGMP::UTF8ToUnicode(buf);
-				}
-				GSMessageBoxOk(UnicodeString(L"Update Required"), msg, []() {
-					const char* url = UpdateChecker::getReleasesUrl();
-					if (url)
-					{
-						NGMP::OpenURL(url);
-					}
-				});
-			}
-			else
-			{
-				dontAllowTransitions = TRUE;
-				buttonPushed = TRUE;
-				dropDownWindows[DROPDOWN_MULTIPLAYER]->winHide(FALSE);
-				TheTransitionHandler->reverse("MainMenuMultiPlayerMenuTransitionToNext");
-				NGMP_OnlineServicesManager::getInstance().init();
-				if (!NGMP_OnlineServicesManager::getInstance().isLoggedIn())
-				{
-					NGMP_OnlineServicesManager::getInstance().beginLogin();
-				}
-				dropDown = DROPDOWN_NONE;
-			}
-		}
-	}
-#endif
-#endif
 
 	if (TheDownloadManager && !TheDownloadManager->isDone())
 	{
@@ -1991,37 +1866,6 @@ WindowMsgHandledType MainMenuSystem( GameWindow *window, UnsignedInt msg,
 				if(dontAllowTransitions)
 					break;
 
-#if defined(SAGE_USE_NGMP) && defined(SAGE_UPDATE_CHECK)
-				// GeneralsX @feature fbraz3 07/10/2026 Require latest game version and gate Online button until update check finishes
-				if (!NGMP::IsDevelopment()) {
-					if (UpdateChecker::hasUpdate()) {
-						UnicodeString msg(L"A newer version of Definitive is available. You must update before playing online.");
-						const char* tag = UpdateChecker::getLatestTag();
-						if (tag && tag[0] != '\0') {
-							char buf[256];
-							snprintf(buf, sizeof(buf), "A newer version of Definitive (%s) is available. You must update before playing online.", tag);
-							msg = NGMP::UTF8ToUnicode(buf);
-						}
-						ClearGSMessageBoxes();
-						GSMessageBoxOk(UnicodeString(L"Update Required"), msg, []() {
-							const char* url = UpdateChecker::getReleasesUrl();
-							if (url) {
-								NGMP::OpenURL(url);
-							}
-						});
-						break;
-					}
-					else if (!UpdateChecker::isDone()) {
-						s_waitingUpdateCheckBeforeOnline = TRUE;
-						ClearGSMessageBoxes();
-						GSMessageBoxCancel(TheGameText->fetch("GUI:CheckingForPatches"),
-						                   TheGameText->fetch("GUI:CheckingForPatches"),
-						                   cancelUpdateCheckBeforeOnline);
-						break;
-					}
-				}
-#endif
-
 				dontAllowTransitions = TRUE;
 				buttonPushed = TRUE;
 				dropDownWindows[DROPDOWN_MULTIPLAYER]->winHide(FALSE);
@@ -2089,20 +1933,13 @@ WindowMsgHandledType MainMenuSystem( GameWindow *window, UnsignedInt msg,
 			}
 			else if( controlID == getUpdateID )
 			{
-#ifdef SAGE_UPDATE_CHECK
-				// GeneralsX @feature BenderAI 21/04/2026 Open GitHub releases page instead of legacy GameSpy patch download
-				;
-#elif defined(SAGE_USE_GAMESPY)
+#if defined(SAGE_USE_GAMESPY)
 				StartDownloadingPatches();
 #endif
 			}
-#ifdef SAGE_UPDATE_CHECK
-			else if( updateNotifyButton != nullptr && control == updateNotifyButton )
+			else if( UpdateNotice_press( control ) )
 			{
-				// GeneralsX @feature BenderAI 21/04/2026 Dynamic update button click -> open releases page
-				;
 			}
-#endif
 			else if( controlID == exitID )
 			{
 				// If we ever want to add a dialog before we exit out of the game, uncomment this line and kill the quitCallback() line below.

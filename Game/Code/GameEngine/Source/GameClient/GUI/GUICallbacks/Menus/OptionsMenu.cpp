@@ -977,6 +977,8 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	comboBoxOnlineIP			 = TheWindowManager->winGetWindowFromId( nullptr,  comboBoxOnlineIPID);
 	checkAlternateMouseID  = TheNameKeyGenerator->nameToKey( "OptionsMenu.wnd:CheckAlternateMouse" );
 	checkAlternateMouse	   = TheWindowManager->winGetWindowFromId( nullptr, checkAlternateMouseID);
+	if (checkAlternateMouse) // the original calls it "Alternate Mouse Setup", nobody finds the right click there
+		GadgetCheckBoxSetText(checkAlternateMouse, TheGameText->FETCH_OR_SUBSTITUTE("GUI:RightClickOrders", L"Right Click Gives Orders"));
 	checkRetaliationID		 = TheNameKeyGenerator->nameToKey( "OptionsMenu.wnd:Retaliation" );
 	checkRetaliation	     = TheWindowManager->winGetWindowFromId( nullptr, checkRetaliationID);
 	checkDoubleClickAttackMoveID = TheNameKeyGenerator->nameToKey( "OptionsMenu.wnd:CheckDoubleClickAttackMove" );

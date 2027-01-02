@@ -41,7 +41,8 @@ class MaverickBase
 {
 public:
 	void begin( Player &player );
-	void update( Player &player );
+	void setBlindPlace( const Coord3D *pos ) { m_blind = pos != nullptr; if( pos ) m_blindPlace = *pos; } // the next defence goes there
+	void update( Player &player, ObjectID away ); // away: a gatherer that does something else
 	void help( Player &player, UnsignedInt from, Int money, Int most ); // scripts build the base, only what earns something is added: when there is so much money, one building more each minute
 	void addIncome( Int money ) { m_savings += money * m_share; }
 
@@ -55,7 +56,7 @@ private:
 	enum { ROLES = (Int)Role::Count };
 	struct Center { Object *building; const Object *source; Int gatherers; };
 
-	void look( Player &player );
+	void look( Player &player, ObjectID away );
 	void orderGatherers( Player &player );
 	void orderBuilders( Player &player );
 	void continueSites();
@@ -76,6 +77,8 @@ private:
 
 	// Saved
 	Coord3D m_home = { 0.0f, 0.0f, 0.0f };
+	Coord3D m_blindPlace = { 0.0f, 0.0f, 0.0f }; // given anew before every turn, as m_blind
+	Bool m_blind = FALSE;
 	Real m_radius = 0.0f, m_savings = 0.0f, m_share = 0.0f;
 	Int m_reserve = 0, m_earned = 0;
 	Int m_wanted = (Int)Role::None, m_tried = 0; // where the search for a place goes on
@@ -89,6 +92,7 @@ private:
 	std::vector<Center> m_centers;
 	std::vector<Coord3D> m_threats;
 	std::vector<Coord3D> m_taken; // supply centers of the allies
+	std::vector<Object *> m_derricks; // captured, they earn money
 	Int m_count[ROLES] = {}, m_ready[ROLES] = {};
 	Int m_rescue = 0; // what the next gatherer costs when there are none
 	Bool m_selling = FALSE;

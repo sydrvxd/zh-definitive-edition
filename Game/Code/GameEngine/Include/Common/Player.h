@@ -450,6 +450,7 @@ public:
 
 	/// Get the enemy an ai player is currently focused on.  NOTE - Can be nullptr.
 	Player  *getCurrentEnemy();
+	Bool spares( const Object &building ) const; ///< a computer player that wants to have it instead of destroying it
 
 	/// Is this player a skirmish ai player?
 	Bool isSkirmishAIPlayer();

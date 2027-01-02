@@ -3533,6 +3533,7 @@ void AIPlayer::crc( Xfer *xfer )
 	* 7: Maverick builds its base itself.
 	* 8: Maverick leads helicopters.
 	* 9: Maverick prefers heroes and promoted units as targets.
+	* 10: Several soldiers capture buildings, surprise attacks, search for hidden enemies.
 	* 1: Reset back to 1 with major save file changes.
 */
 // ------------------------------------------------------------------------------------------------
@@ -3540,7 +3541,7 @@ void AIPlayer::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 9;
+	XferVersion currentVersion = 10;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 

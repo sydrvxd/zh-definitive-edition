@@ -2,6 +2,7 @@
 // picture of each. Option "interface" of -lanSelfTest, "sideN" chooses the side (0 America, 1 China, 2 GLA).
 // Role "menus" with the map "all" does the same with the menus. The map "weak" presses the button for weak computers on the page
 // "Graphics" and accepts, the map "defaults" looks at what was stored, presses "Defaults" and accepts.
+// The maps "update" and "updatestop" press the button for a new version, see Tests/Setup/update.ps1, "updatestop" stops the download once.
 // Called by Tests/Lan/interface.ps1.
 
 #include "PreRTS.h"
@@ -37,6 +38,7 @@
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/TerrainLogic.h"
 #include "GameNetwork/GameInfo.h"
+#include "Platform/Update.h"
 
 #include <vector>
 
@@ -265,6 +267,24 @@ static void logSlots()
 	LanSelfTest_log(line.str());
 }
 
+/// Writes down every change of the update. Returns true while it is being loaded.
+static bool logUpdate()
+{
+	static const char* const names[] = { "none", "available", "loading", "ready", "offline", "damaged", "nospace" };
+	static Int last = -1;
+	Definitive::Platform::UpdateNews news;
+	Int percent = 0;
+	const Int state = (Int)Definitive::Platform::getUpdate(news, percent);
+	if (state != last)
+	{
+		AsciiString line;
+		line.format("UPDATE %s %d %s", names[state], percent, news.version.c_str());
+		LanSelfTest_log(line.str());
+		last = state;
+	}
+	return state == (Int)Definitive::Platform::UpdateState::Loading;
+}
+
 /// Goes through the menus. Returns false as soon as everything was shown.
 bool ShowMenus_update(UnsignedInt milliseconds, const char* map)
 {
@@ -331,6 +351,19 @@ bool ShowMenus_update(UnsignedInt milliseconds, const char* map)
 		{ "defaults", 900, []() { press("DefinitiveMenu.wnd:ButtonDefaults"); leave(); logGraphics("defaults"); } },
 		{ "", 3500, []() { press("DefinitiveMenu.wnd:ButtonAccept"); leave(); } },
 	};
+	static const Menu mouse[] = // the other button of the mouse gives orders
+	{
+		{ "", 11000, []() {} }, // until the main menu is there
+		{ "", 1500, []()
+			{
+				WindowLayout* layout = TheShell->getOptionsLayout(TRUE);
+				layout->runInit();
+				layout->hide(FALSE);
+				layout->bringForward();
+			} },
+		{ "mouse", 900, []() { press("OptionsMenu.wnd:CheckAlternateMouse"); leave(); } },
+		{ "", 1500, []() { press("OptionsMenu.wnd:ButtonAccept"); leave(); } },
+	};
 	static const Menu grades[] = // the two grades of Maverick, lines 5 and 6 of the list
 	{
 		{ "", 11000, []() {} }, // until the main menu is there
@@ -360,12 +393,35 @@ bool ShowMenus_update(UnsignedInt milliseconds, const char* map)
 		{ "shared", 1500, []() { press("MessageBox.wnd:ButtonOk"); leave(); } },
 		{ "main", 5000, []() { press("ScoreScreen.wnd:ButtonOk"); leave(); } },
 	};
+	static const Menu update[] =
+	{
+		{ "notice", 12000, []() {} },
+		{ "ask", 900, []() { press("MainMenu.wnd:ButtonUpdate"); leave(); } },
+		{ "loading", 900, []() { press("MessageBox.wnd:ButtonOk"); leave(); } },
+		{ "result", 1500, []() {} }, // the game closes itself when everything is right
+		{ "", 1500, []() {} },
+	};
+	static const Menu updatestop[] =
+	{
+		{ "", 12000, []() {} },
+		{ "", 900, []() { press("MainMenu.wnd:ButtonUpdate"); leave(); } },
+		{ "", 1500, []() { press("MessageBox.wnd:ButtonOk"); leave(); } },
+		{ "stopped", 1500, []() { press("MessageBox.wnd:ButtonCancel"); leave(); } },
+		{ "", 900, []() { press("MainMenu.wnd:ButtonUpdate"); leave(); } },
+		{ "again", 900, []() { press("MessageBox.wnd:ButtonOk"); leave(); } },
+		{ "", 1500, []() {} },
+	};
 	const Menu* list = menus;
 	size_t count = ARRAY_SIZE(menus);
 	if (strcmp(map, "weak") == 0)
 	{
 		list = weak;
 		count = ARRAY_SIZE(weak);
+	}
+	else if (strcmp(map, "mouse") == 0)
+	{
+		list = mouse;
+		count = ARRAY_SIZE(mouse);
 	}
 	else if (strcmp(map, "grades") == 0)
 	{
@@ -376,6 +432,16 @@ bool ShowMenus_update(UnsignedInt milliseconds, const char* map)
 	{
 		list = share;
 		count = ARRAY_SIZE(share);
+	}
+	else if (strcmp(map, "update") == 0)
+	{
+		list = update;
+		count = ARRAY_SIZE(update);
+	}
+	else if (strcmp(map, "updatestop") == 0)
+	{
+		list = updatestop;
+		count = ARRAY_SIZE(updatestop);
 	}
 	else if (strcmp(map, "defaults") == 0)
 	{
@@ -389,6 +455,12 @@ bool ShowMenus_update(UnsignedInt milliseconds, const char* map)
 	TheWindowManager->winProcessMouseEvent(GWM_NONE, &s_mouse, nullptr);
 	if (menu >= count)
 		return false;
+	if (list == update || list == updatestop)
+	{
+		const bool isLoading = logUpdate();
+		if (isLoading && menu + 2 >= count) // the last but one picture waits for the end of the download
+			begin = milliseconds;
+	}
 	if (!isBegun)
 	{
 		list[menu].begin();

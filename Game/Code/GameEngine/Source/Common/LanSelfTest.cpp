@@ -44,6 +44,8 @@
 //     cashN (money at the beginning)
 //     armyX (side a-l of the persons, else it is drawn)
 //     riders (combat bikes with all riders, some hidden)
+//     mob (the first player has an angry mob, and one of its men is selected: then the game selects the others, see Tests/Share/mob.ps1)
+//     clicks (clicks with both buttons of the mouse on a unit and on the ground and logs what happens, needs a picture, see Tests/Lan/mouse.ps1)
 //     drive (a vehicle drives a small course, see ShowDrive.cpp)
 //   With humans1 one computer plays alone, that is enough to compare two versions of the game (Tests/Lan/regression.ps1).
 
@@ -106,7 +108,7 @@ namespace
 UnsignedInt HOST_IP = 0x7F000001; // 127.0.0.1, or 127.0.N.1 with the option netN
 UnsignedInt JOIN_IP = 0x7F000002; // 127.0.0.2
 Int s_humans = 2, s_player = 0, s_killStage = 0;
-bool s_view = false, s_gallery = false, s_dump = false, s_everyFrame = false, s_noRepair = false, s_hardDesync = false, s_base = false, s_states = false, s_dirt = false, s_drones = false, s_riders = false;
+bool s_view = false, s_gallery = false, s_dump = false, s_everyFrame = false, s_noRepair = false, s_hardDesync = false, s_base = false, s_states = false, s_dirt = false, s_drones = false, s_riders = false, s_mob = false, s_clicks = false;
 Int s_crowd = 0;
 UnsignedInt s_desyncFrame = 1000, s_desyncAgain = 0;
 bool s_demo = false, s_show = false, s_places = false, s_interface = false, s_drive = false;
@@ -367,6 +369,118 @@ void updateStates(UnsignedInt frame)
 	{
 		TheDisplay->takeScreenShot(SCREENSHOT_PNG, 100);
 		fprintf(s_log, "SHOT %u frame=%u\n", shot, frame);
+	}
+}
+
+// An angry mob of the first player in the middle of the map. His computer selects one man of it, the others follow by themselves.
+void updateMob(UnsignedInt frame)
+{
+	static Int step = 0;
+	Player* player = ThePlayerList->findPlayerWithNameKey(TheNameKeyGenerator->nameToKey("player0"));
+	const ThingTemplate* tmpl = TheThingFactory->findTemplate("GLAInfantryAngryMobNexus");
+	if (!player || !tmpl || step > 1 || frame < 100u + 200 * step)
+		return;
+	if (step++ == 0)
+	{
+		Region3D area;
+		TheTerrainLogic->getExtent(&area);
+		Coord3D pos;
+		pos.x = (area.lo.x + area.hi.x) / 2;
+		pos.y = (area.lo.y + area.hi.y) / 2;
+		pos.z = TheTerrainLogic->getGroundHeight(pos.x, pos.y);
+		Object* mob = TheGameLogic->asPartOfUpdate([&] { return TheThingFactory->newObject(tmpl, player->getDefaultTeam()); });
+		mob->setPosition(&pos);
+		return;
+	}
+	if (player != ThePlayerList->getLocalPlayer())
+		return;
+	for (Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+		if (obj->getControllingPlayer() == player && obj->getDrawable() && obj->getTemplate() != tmpl && strstr(obj->getTemplate()->getName().str(), "AngryMob"))
+		{
+			TheInGameUI->deselectAllDrawables();
+			TheInGameUI->selectDrawable(obj->getDrawable());
+			GameMessage* msg = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP);
+			msg->appendBooleanArgument(TRUE);
+			msg->appendObjectIDArgument(obj->getID());
+			fprintf(s_log, "MOB one man is selected\n");
+			return;
+		}
+}
+
+// The same messages the mouse sends. Selects a unit, clicks on the ground with one button, selects it again and clicks with the other one:
+// one of them gives the order to move, the other one only ends the selection. Which one it is depends on the setting.
+void updateClicks(UnsignedInt frame)
+{
+	static ObjectID id = INVALID_ID;
+	static Int step = 0;
+	static Coord3D from;
+	static ICoord2D ground;
+	Object* unit = TheGameLogic->findObjectByID(id);
+	if (step > 8 || frame < 60u + 30 * step)
+		return;
+	const auto click = [](const ICoord2D& at, Bool right)
+	{
+		for (const GameMessage::Type type : { right ? GameMessage::MSG_RAW_MOUSE_RIGHT_BUTTON_DOWN : GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_DOWN, right ? GameMessage::MSG_RAW_MOUSE_RIGHT_BUTTON_UP : GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_UP })
+		{
+			GameMessage* msg = TheMessageStream->appendMessage(type);
+			msg->appendPixelArgument(at);
+			msg->appendIntegerArgument(0);
+			msg->appendIntegerArgument(timeGetTime());
+		}
+	};
+	const auto clickUnit = [&]()
+	{
+		ICoord2D at;
+		Coord3D middle = *unit->getPosition();
+		middle.z += unit->getGeometryInfo().getMaxHeightAbovePosition() / 2;
+		if (TheTacticalView->worldToScreen(&middle, &at))
+			click(at, FALSE);
+		from = *unit->getPosition();
+	};
+	const auto log = [&](const char* what)
+	{
+		fprintf(s_log, "CLICK %s selected=%d moved=%.0f\n", what, TheInGameUI->getSelectCount(), sqrtf(sqr(unit->getPosition()->x - from.x) + sqr(unit->getPosition()->y - from.y)));
+	};
+	if (step > 0 && !unit)
+		return;
+	switch (step++)
+	{
+		case 0:
+			for (Object* obj = TheGameLogic->getFirstObject(); obj && id == INVALID_ID; obj = obj->getNextObject())
+				if (obj->isLocallyControlled() && obj->isKindOf(KINDOF_DOZER) && obj->getDrawable())
+				{
+					id = obj->getID();
+					TheTacticalView->lookAt(obj->getPosition());
+				}
+			fprintf(s_log, "CLICK setting right=%d\n", TheGlobalData->m_useAlternateMouse);
+			break;
+		case 1:
+			for (Int i = 0; i < 16; ++i) // a free place beside it
+			{
+				Coord3D pos = *unit->getPosition();
+				pos.x += 110.0f * cosf(i * PI / 8);
+				pos.y += 110.0f * sinf(i * PI / 8);
+				pos.z = TheTerrainLogic->getGroundHeight(pos.x, pos.y);
+				if (TheTacticalView->worldToScreen(&pos, &ground) && !TheTacticalView->pickDrawable(&ground, FALSE, PICK_TYPE_SELECTABLE) && !TheTerrainLogic->isCliffCell(pos.x, pos.y))
+					break;
+			}
+			clickUnit();
+			break;
+		case 2:
+			log("unit");
+			click(ground, !TheGlobalData->m_useAlternateMouse);
+			break;
+		case 4:
+			log("other button");
+			clickUnit();
+			break;
+		case 5:
+			log("unit");
+			click(ground, TheGlobalData->m_useAlternateMouse);
+			break;
+		case 8:
+			log("order button");
+			break;
 	}
 }
 
@@ -1209,7 +1323,7 @@ void reloadState(UnsignedInt frame)
 void updateMenus(UnsignedInt now)
 {
 	const UnsignedInt t = now - s_begin;
-	if (strcmp(s_map, "all") == 0 || strcmp(s_map, "weak") == 0 || strcmp(s_map, "defaults") == 0 || strcmp(s_map, "grades") == 0 || strcmp(s_map, "share") == 0)
+	if (strcmp(s_map, "all") == 0 || strcmp(s_map, "weak") == 0 || strcmp(s_map, "defaults") == 0 || strcmp(s_map, "grades") == 0 || strcmp(s_map, "mouse") == 0 || strcmp(s_map, "share") == 0 || strncmp(s_map, "update", 6) == 0)
 	{
 		if (!ShowMenus_update(t, s_map))
 			finish("OK");
@@ -1372,6 +1486,8 @@ void LanSelfTest_configure(const char* spec)
 	s_dirt = strstr(options, "dirt") != nullptr;
 	s_drones = strstr(options, "drones") != nullptr;
 	s_riders = strstr(options, "riders") != nullptr;
+	s_mob = strstr(options, "mob") != nullptr;
+	s_clicks = strstr(options, "clicks") != nullptr;
 	if (const char* crowd = strstr(options, "crowd"))
 		s_crowd = atoi(crowd + 5);
 	s_show = strstr(options, "show") != nullptr;
@@ -1652,6 +1768,10 @@ void LanSelfTest_update()
 		updateDrones(frame);
 	if (s_riders)
 		updateRiders(frame);
+	if (s_mob)
+		updateMob(frame);
+	if (s_clicks)
+		updateClicks(frame);
 	if (((s_show && !ShowObject_update(frame)) || (s_places && !ShowPlaces_update(frame)) || (s_demo && !ShowDemo_update(frame)) || (s_drive && !ShowDrive_update(frame)) || (s_interface && !ShowInterface_update(frame, s_side))) && s_done == 0)
 		s_frames = std::min(s_frames, (Int)frame + 30); // everything was shown, the last picture is still being written
 	if (s_battle)

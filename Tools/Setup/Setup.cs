@@ -11,6 +11,7 @@
 //                /OFFLINE           loads nothing from the net, the data files have to lie next to the setup
 //                /FROM=address      other place of the data files, for tests
 //                /WAIT=seconds      how long to go on trying without a connection, default: 60
+//                /UPDATE            started by the game (Update.cpp): waits until it has closed, replaces it without questions and starts it again
 // Uninstall.exe  /S                 without windows
 //                /CHECK             only checks the files and shows the version number
 //                /DELETEDATA        also moves saved games and settings to the recycle bin
@@ -61,7 +62,7 @@ class SetupError : Exception {
 }
 
 class Options {
-	public bool Silent, Check, Firewall, Runtime, DeleteData, Desktop, Links = true, Registry = true;
+	public bool Silent, Check, Firewall, Runtime, DeleteData, Desktop, Update, Links = true, Registry = true;
 	public string Dir, Game, Data;
 }
 
@@ -105,6 +106,7 @@ static class Program {
 				case "/NOREG": o.Registry = false; break;
 				case "/FW": o.Firewall = true; break;
 				case "/RUNTIME": o.Runtime = true; break;
+				case "/UPDATE": o.Update = true; break;
 				case "/OFFLINE": Web.Address = null; break;
 				case "/FROM": Web.Address = value; break;
 				case "/WAIT": Web.Patience = int.Parse(value, CultureInfo.InvariantCulture); break;
@@ -155,9 +157,10 @@ static class Program {
 		CheckResult r = Game.Check(dir, null);
 		return r.Own.Count > 0 ? Exit.Damaged : r.Original.Count > 0 ? Exit.OriginalDiffers : Exit.Ok;
 #else
-		Original original = o.Game != null ? Original.At(o.Game) : Original.Find();
-		CheckResult r = Game.Install(o, original, Game.TargetDir(o.Dir), null);
-		if (o.Firewall || Firewall.IsAdmin()) Firewall.Allow(Path.Combine(Game.TargetDir(o.Dir), Exe));
+		string dir = Game.TargetDir(o.Dir); // of the game
+		CheckResult r = Game.Install(o, Game.FindOriginal(o, dir), dir, null);
+		if (o.Firewall || Firewall.IsAdmin()) Firewall.Allow(Path.Combine(dir, Exe));
+		if (o.Update) Game.Start(dir);
 		return r.Original.Count > 0 ? Exit.OriginalDiffers : Exit.Ok;
 #endif
 	}
@@ -470,13 +473,18 @@ static class Game {
 		foreach (string f in folders) { string d = Path.Combine(dir, f); if (Directory.Exists(d) && Directory.GetFileSystemEntries(d).Length == 0) try { Directory.Delete(d); } catch (IOException) { } }
 	}
 
+	// The original game that the installed one uses, null if there is none.
+	static Original UsedOriginal(string dir) {
+		Original original = null; string ini = Path.Combine(dir, Program.Ini);
+		foreach (string line in File.Exists(ini) ? File.ReadAllLines(ini, GameEncoding) : new string[0]) if (line.StartsWith("AssetPath=")) original = Original.At(line.Substring(10));
+		return original;
+	}
+
 	// Checks the files of the installed game by SHA-256 and the original game against the tested version.
 	public static CheckResult Check(string dir, Progress progress) {
 		FileList list = FileList.Installed(dir);
 		if (list == null) throw new SetupError(Exit.NotInstalled, Program.T("In diesem Ordner ist ZH Definitive Edition nicht installiert: ", "ZH Definitive Edition is not installed in this folder: ") + dir);
-		var result = new CheckResult(); long total = 0, done = 0; Original original = null;
-		foreach (string line in File.Exists(Path.Combine(dir, Program.Ini)) ? File.ReadAllLines(Path.Combine(dir, Program.Ini), GameEncoding) : new string[0])
-			if (line.StartsWith("AssetPath=")) original = Original.At(line.Substring(10));
+		var result = new CheckResult(); long total = 0, done = 0; Original original = UsedOriginal(dir);
 		foreach (Item i in list.Items) total += i.Size;
 		if (original != null) total += original.CheckSize();
 		Action<long> read = delegate(long n) { done += n; if (progress != null) progress(Program.T("Dateien werden geprüft …", "Checking files …"), (int)Math.Min(100, done * 100 / Math.Max(1, total))); };
@@ -633,6 +641,18 @@ static class Game {
 		using (var f = new FileStream(file, FileMode.Append, FileAccess.Write, FileShare.None, 1 << 16)) Data.Extract(item.Path, first, delegate(byte[] raw) { f.Write(raw, 0, raw.Length); read(raw.Length); });
 	}
 
+	public static Original FindOriginal(Options o, string dir) {
+		if (o.Game != null) return Original.At(o.Game);
+		return (o.Update ? UsedOriginal(dir) : null) ?? Original.Find();
+	}
+
+	public static void Start(string dir) { Process.Start(new ProcessStartInfo(Path.Combine(dir, Program.Exe)) { WorkingDirectory = dir }); }
+
+	// The game that has started this setup needs a moment to close.
+	static void WaitUntilClosed(string dir, Progress progress) {
+		for (int i = 0; i < 100 && InUse(Path.Combine(dir, Program.Exe)); i++) { Program.CheckCancelled(); if (progress != null) progress(Program.T("Das Spiel wird beendet …", "The game is closing …"), 0); }
+	}
+
 	public static CheckResult Install(Options o, Original original, string dir, Progress progress) {
 		SetThreadExecutionState(0x80000001); // the computer does not go to sleep during a long download
 		try { Program.CanCancel = true; return InstallFiles(o, original, dir, progress); } finally { Program.CanCancel = false; SetThreadExecutionState(0x80000000); }
@@ -646,6 +666,7 @@ static class Game {
 		string problem = FolderProblem(dir, original); if (problem != null) throw new SetupError(Exit.Folder, problem + "\r\n" + dir);
 		string gamePath = ForGame(original.Dir), basePath = ForGame(original.Base);
 		if (gamePath == null || basePath == null) throw new SetupError(Exit.NoOriginal, Program.T("Der Ordner des Originalspiels enthält Zeichen, mit denen das Spiel nicht umgehen kann:\r\n", "The folder of the original game contains characters that the game cannot handle:\r\n") + original.Dir);
+		if (o.Update) WaitUntilClosed(dir, progress);
 		CheckNotRunning(dir);
 
 		FileList before = FileList.Installed(dir); bool runtime = o.Runtime || !WindowsHasRuntime();
@@ -710,8 +731,8 @@ static class Game {
 		list.Write(Path.Combine(dir, ListFile));
 
 		string exe = Path.Combine(dir, Program.Exe);
-		if (o.Links) foreach (bool desktop in new[] { false, true }) if (!desktop || o.Desktop) try { MakeLink(LinkFile(desktop), exe); } catch (Exception e) { Program.Log("shortcut: " + e.Message); }
-		if (o.Registry) using (RegistryKey key = Registry.CurrentUser.CreateSubKey(AppsKey)) {
+		if (o.Links && !o.Update) foreach (bool desktop in new[] { false, true }) if (!desktop || o.Desktop) try { MakeLink(LinkFile(desktop), exe); } catch (Exception e) { Program.Log("shortcut: " + e.Message); }
+		if (o.Registry && (!o.Update || Same(RegisteredDir(), dir))) using (RegistryKey key = Registry.CurrentUser.CreateSubKey(AppsKey)) {
 			string un = "\"" + Path.Combine(dir, UninstallFile) + "\"";
 			key.SetValue("DisplayName", Program.Name); key.SetValue("DisplayVersion", list.Name); key.SetValue("DisplayIcon", exe);
 			key.SetValue("Publisher", Program.T("Inoffiziell, nicht von EA", "Unofficial, not made by EA"));
@@ -1062,6 +1083,9 @@ class SetupWindow : Form {
 		LoadBanner();
 		ResumeLayout(false); PerformLayout();
 		Load += delegate { FirstPage(); };
+#if !UNINSTALLER
+		automatic = o.Update; desktop = !o.Update;
+#endif
 	}
 
 	// The start picture of the game. The setup carries it, the uninstaller takes it from the installed folder.
@@ -1224,16 +1248,21 @@ class SetupWindow : Form {
 #else
 	Original original;
 	string dir;
-	bool desktop = true;
+	bool desktop = true, automatic;
 
 	void FirstPage() {
-		if (original == null) original = options.Game != null ? Original.At(options.Game) : Original.Find();
 		if (dir == null) dir = Game.TargetDir(options.Dir);
+		if (original == null) original = Game.FindOriginal(options, dir);
 		note.Text = "Version " + Game.Payload.Name;
 		List<string> missing = original == null ? null : original.Missing(); string problem = Game.FolderProblem(dir, original);
 		if (problem == null && Web.Address == null && FileList.Installed(dir) == null && Data.Missing(Game.Payload.Items).Count > 0) problem = T("Im Ordner des Setups fehlen Dateien oder sie sind nicht vollständig heruntergeladen: ", "Files are missing in the folder of the setup or not completely downloaded: ") + Data.ShortNames(Data.Missing(Game.Payload.Items));
+		bool ready = missing != null && missing.Count == 0 && problem == null;
+		if (automatic) {
+			automatic = false; Activate();
+			if (ready && FileList.Installed(dir) != null && (Web.Address == null || Game.LoadSize(dir) < 200 << 20)) { Install(); return; } // otherwise the player decides about the large download
+		}
 		NewPage(T("Installieren", "Install"), Install, T("Abbrechen", "Cancel"), Close);
-		main.Enabled = missing != null && missing.Count == 0 && problem == null;
+		main.Enabled = ready;
 		Title(T("ZH Definitive Edition installieren", "Install ZH Definitive Edition"));
 		Write(T("Zero Hour mit neuen Modellen, 64 Bit und stabilen Partien im LAN. Alle Mitspieler installieren dieselbe Version.", "Zero Hour with new models, 64 bit and stable games in the local network. All players install the same version."), 52, 22);
 
@@ -1289,7 +1318,9 @@ class SetupWindow : Form {
 	void Done(CheckResult r, bool allowed) {
 		string exe = Path.Combine(dir, Program.Exe);
 		Code = r.Original.Count > 0 ? Exit.OriginalDiffers : Exit.Ok;
-		NewPage(T("Spiel starten", "Start the game"), delegate { Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = dir }); Close(); }, T("Schließen", "Close"), Close);
+		Action start = delegate { Game.Start(dir); Close(); };
+		if (options.Update) { start(); return; }
+		NewPage(T("Spiel starten", "Start the game"), start, T("Schließen", "Close"), Close);
 		Title(T("ZH Definitive Edition ist installiert", "ZH Definitive Edition is installed"));
 		ShowNumber(r.Name, 56); ShowCheck(r, 128);
 		int y = r.Original.Count > 0 ? 254 : 186;

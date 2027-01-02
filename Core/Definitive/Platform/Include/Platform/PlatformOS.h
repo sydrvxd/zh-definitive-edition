@@ -27,6 +27,7 @@
 #pragma once
 
 #include <cstddef>
+#include <functional>
 
 namespace Definitive
 {
@@ -58,6 +59,13 @@ int getSystemRAMMB();
  * With https the certificate of the server must be valid. No redirects, no cookies, no sign-in.
  */
 int postData(const char *url, const void *data, size_t size, const char *code = "");
+
+/**
+ * Definitive Edition: Loads data from an address, beginning with the byte "from", and gives it to "take" in pieces until that returns false. The first value it gets is
+ * the status: 206 when the data begins at "from", 200 when the server sends everything. Returns the status when the server has sent everything, or 0 when the connection
+ * broke or "take" stopped it. Redirects are followed, but never from https to http. No cookies, no sign-in.
+ */
+int getData(const char *url, unsigned long long from, const std::function<bool(int status, const void *data, size_t size)> &take);
 
 } // namespace Platform
 } // namespace Definitive

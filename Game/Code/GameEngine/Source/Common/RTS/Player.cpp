@@ -1245,6 +1245,12 @@ Player  *Player::getCurrentEnemy()
 }
 
 //-------------------------------------------------------------------------------------------------
+Bool Player::spares( const Object &building ) const
+{
+	return m_ai && m_ai->getAIStrategy() && m_ai->getAIStrategy()->spares( building );
+}
+
+//-------------------------------------------------------------------------------------------------
 // PlayerObjectFindInfo is used to find a player's object. For example, we iterate through
 // to find a player's command center, or a specific building capable of firing the specified
 // special power.

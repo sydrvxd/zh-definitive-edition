@@ -31,6 +31,7 @@ namespace Definitive
 namespace AI
 {
 
+class MaverickCapture;
 class MaverickCare;
 
 // Takes over the ground troops as soon as a script has sent them off, and gathers them in front of the base. They defend it together,
@@ -45,7 +46,8 @@ public:
 		Real homeRadius;
 		const Team *const *assembling; // teams that are still being built
 		Int numAssembling;
-		ObjectID capturer; // has orders of its own
+		const std::vector<ObjectID> *busy; // have orders of their own
+		const MaverickCapture *capture; // and what it leaves for the soldiers that take buildings
 		const MaverickCare *care; // so have those that are being healed
 	};
 

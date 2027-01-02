@@ -123,6 +123,7 @@ static GameWindow *checkCommandDragScroll = nullptr;
 static GameWindow *checkUltrawideHorPlus = nullptr;
 static GameWindow *sliderUltrawideMaxFOV = nullptr;
 static GameWindow *checkUltrawideUI = nullptr;
+static GameWindow *checkLookForUpdates = nullptr;
 static GameWindow *comboGraphicsDriver = nullptr;
 static GameWindow *labelGraphicsDriverActive = nullptr;
 static GameWindow *comboAudioDriver = nullptr;
@@ -554,6 +555,8 @@ static Bool saveOptions()
 	// start; TheGlobalData keeps the value the running layouts were built with.
 	if (checkUltrawideUI)
 		pref->setUltrawideUIEnabled(GadgetCheckBoxIsChecked(checkUltrawideUI));
+	if (checkLookForUpdates)
+		pref->setLookForUpdates(GadgetCheckBoxIsChecked(checkLookForUpdates));
 
 	if (comboGraphicsDriver)
 	{
@@ -654,6 +657,8 @@ static void setDefaults()
 
 	if (checkUltrawideUI)
 		GadgetCheckBoxSetChecked(checkUltrawideUI, TRUE);
+	if (checkLookForUpdates)
+		GadgetCheckBoxSetChecked(checkLookForUpdates, TRUE);
 
 	if (comboGraphicsDriver)
 		GadgetComboBoxSetSelectedPos(comboGraphicsDriver, 0);
@@ -746,6 +751,7 @@ void DefinitiveMenuInit(WindowLayout *layout, void *userData)
 	checkUltrawideHorPlus = TheWindowManager->winGetWindowFromId(nullptr, checkUltrawideHorPlusID);
 	sliderUltrawideMaxFOV = TheWindowManager->winGetWindowFromId(nullptr, sliderUltrawideMaxFOVID);
 	checkUltrawideUI = TheWindowManager->winGetWindowFromId(nullptr, checkUltrawideUIID);
+	checkLookForUpdates = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey("DefinitiveMenu.wnd:CheckLookForUpdates"));
 	comboGraphicsDriver = TheWindowManager->winGetWindowFromId(nullptr, comboGraphicsDriverID);
 	labelGraphicsDriverActive = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey("DefinitiveMenu.wnd:LabelGraphicsDriverActive"));
 	comboAudioDriver = TheWindowManager->winGetWindowFromId(nullptr, comboAudioDriverID);
@@ -865,6 +871,8 @@ void DefinitiveMenuInit(WindowLayout *layout, void *userData)
 	// Shows the stored choice, which can differ from the running layout until the next start.
 	if (checkUltrawideUI)
 		GadgetCheckBoxSetChecked(checkUltrawideUI, pref->getUltrawideUIEnabled());
+	if (checkLookForUpdates)
+		GadgetCheckBoxSetChecked(checkLookForUpdates, pref->getLookForUpdates());
 
 	populateGraphicsDriverCombo();
 	populateAudioDriverCombo();
@@ -919,6 +927,7 @@ void DefinitiveMenuInit(WindowLayout *layout, void *userData)
 
 	setCheckBoxTextSafe("DefinitiveMenu.wnd:CheckUltrawideHorPlus", "GUI:UltrawideHorPlus");
 	setCheckBoxTextSafe("DefinitiveMenu.wnd:CheckUltrawideUI", "GUI:UltrawideUI");
+	setCheckBoxTextSafe("DefinitiveMenu.wnd:CheckLookForUpdates", "GUI:LookForUpdates");
 
 	setButtonTextSafe("DefinitiveMenu.wnd:ButtonDefaults", "GUI:Defaults");
 	setButtonTextSafe("DefinitiveMenu.wnd:ButtonAccept", "GUI:Accept");
@@ -970,6 +979,7 @@ void DefinitiveMenuShutdown(WindowLayout *layout, void *userData)
 	checkUltrawideHorPlus = nullptr;
 	sliderUltrawideMaxFOV = nullptr;
 	checkUltrawideUI = nullptr;
+	checkLookForUpdates = nullptr;
 	comboGraphicsDriver = nullptr;
 	labelGraphicsDriverActive = nullptr;
 	comboAudioDriver = nullptr;
